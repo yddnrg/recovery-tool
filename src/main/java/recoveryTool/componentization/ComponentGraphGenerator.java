@@ -1,9 +1,17 @@
 package recoveryTool.componentization;
 
+import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.math3.linear.EigenDecomposition;
+import org.apache.commons.math3.linear.MatrixUtils;
+import org.apache.commons.math3.linear.RealMatrix;
+import org.apache.commons.math3.linear.RealVector;
+import org.apache.commons.math3.ml.clustering.Cluster;
+import org.apache.commons.math3.ml.clustering.KMeansPlusPlusClusterer;
 import recoveryTool.modularity.graph.ModuleEdge;
 import recoveryTool.modularity.graph.ModuleNode;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 
