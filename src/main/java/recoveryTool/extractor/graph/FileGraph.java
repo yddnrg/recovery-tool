@@ -1,0 +1,107 @@
+package recoveryTool.extractor.graph;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
+public class FileGraph {
+    private FileGraph() {
+    }
+
+    private static FileGraph fileGraph = null;
+
+    //静态工厂方法
+    public static FileGraph getInstance() {
+        if (fileGraph == null) {
+            fileGraph = new FileGraph();
+        }
+        return fileGraph;
+    }
+
+
+    private Map<String, FileNode> nodes;
+    private List<FileEdge> edges;
+    private String rootPath;
+
+    public String getRootPath() {
+        return rootPath;
+    }
+
+    public void setRootPath(String rootPath) {
+        this.rootPath = rootPath;
+    }
+
+    public void setNodes(Map<String, FileNode> nodes) {
+        this.nodes = nodes;
+    }
+
+    public Map<String, FileNode> getNodes() {
+        return nodes;
+    }
+
+    public List<FileEdge> getEdges() {
+        return edges;
+    }
+
+    public void setEdges(List<FileEdge> fileEdges) {
+        this.edges = fileEdges;
+    }
+
+    public File generateDot() {
+        // 生成dot语言格式的字符串
+        String dotString = "digraph G {\n";
+
+        // 添加节点信息
+        for (FileNode fileNode : this.nodes.values()) {
+            String name = toCamelCase(fileNode.getNodeName());
+            dotString += name.substring(0, name.lastIndexOf('.')) + ";\n";
+        }
+
+        // 添加边信息
+        for (FileEdge fileEdge : this.edges) {
+            String fromName = toCamelCase(fileEdge.getFromFileNode().getNodeName());
+            String toName = toCamelCase(fileEdge.getToFileNode().getNodeName());
+            dotString += fromName.substring(0, fromName.lastIndexOf('.')) + " -> " + toName.substring(0, toName.lastIndexOf('.')) + " " + "[" + "label = " + fileEdge.getWeight() + "]" + ";\n";
+        }
+
+        dotString += "}";
+
+        // 写入.dot文件
+        try {
+            File file = new File("fileGraph.dot");
+            FileWriter fileWriter = new FileWriter(file);
+            fileWriter.write(dotString);
+            fileWriter.close();
+            return file;
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    private String toCamelCase(String str) {
+        if (str == null) {
+            return null;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        boolean capitalizeNext = false;
+
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+
+            if (c == '\\') {
+                capitalizeNext = true;
+            } else if (capitalizeNext) {
+                sb.append(Character.toUpperCase(c));
+                capitalizeNext = false;
+            } else {
+                sb.append(c);
+            }
+        }
+
+        return sb.toString();
+    }
+}
