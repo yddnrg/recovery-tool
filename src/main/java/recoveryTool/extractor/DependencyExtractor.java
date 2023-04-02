@@ -164,7 +164,7 @@ public class DependencyExtractor {
                     count = 0;
                 }
                 if (!map.isEmpty()) {
-                    System.out.println(fromNode.getNodeName() + " to " + toNode.getNodeName() + " : " + map);
+//                    System.out.println(fromNode.getNodeName() + " to " + toNode.getNodeName() + " : " + map);
                     FileEdge fileEdge = new FileEdge();
                     fileEdge.setFromNode(fromNode);
                     fileEdge.setToNode(toNode);

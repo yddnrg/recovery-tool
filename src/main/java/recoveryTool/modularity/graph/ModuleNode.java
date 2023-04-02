@@ -14,9 +14,15 @@ public class ModuleNode {
     private String fullPath;//子图的公共绝对路径
 
 
-    public ModuleNode(){
-        this.inModuleEdges=new ArrayList<ModuleEdge>();
-        this.outModuleEdges =new ArrayList<ModuleEdge>();
+    public ModuleNode() {
+        this.inModuleEdges = new ArrayList<ModuleEdge>();
+        this.outModuleEdges = new ArrayList<ModuleEdge>();
+    }
+
+    public ModuleNode(String name) {
+        this.nodeName = name;
+        this.inModuleEdges = new ArrayList<ModuleEdge>();
+        this.outModuleEdges = new ArrayList<ModuleEdge>();
     }
 
     public String getNodeName() {
@@ -65,6 +71,18 @@ public class ModuleNode {
 
     public void setFullPath(String fullPath) {
         this.fullPath = fullPath;
+    }
+
+    public void addOutEdge(ModuleEdge edge1) {
+        this.outModuleEdges.add(edge1);
+    }
+
+    public void addInEdge(ModuleEdge edge1) {
+        this.inModuleEdges.add(edge1);
+    }
+
+    public void setInModuleEdges(List<ModuleEdge> inModuleEdges) {
+        this.inModuleEdges = inModuleEdges;
     }
 }
 

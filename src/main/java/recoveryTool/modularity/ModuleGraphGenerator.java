@@ -192,5 +192,41 @@ public class ModuleGraphGenerator {
             }
         }
     }
+
+    public void mergeCouplesNode() {
+        // 遍历图中的所有边，找到所有存在双向依赖的边
+        boolean hasCouples;
+        do {
+            hasCouples = false;
+            for (ModuleEdge edge : moduleGraph.getEdges()) {
+                ModuleNode pre = edge.getFromModuleNode();
+                ModuleNode post = edge.getToModuleNode();
+                // 检查是否存在反向依赖边，即双向依赖
+                if (moduleGraph.existEdge(post, pre)) {
+                    // 合并两个节点
+                    moduleGraph.mergeNodes(pre, post);
+                    hasCouples = true;
+                }
+            }
+        } while (hasCouples);
+        moduleGraph.mergeEdges();
+    }
+
+    public void circleRules() {
+        // 使用深度优先搜索算法寻找图中的环结构
+        List<ModuleNode> circleNodes;
+        while ((circleNodes = moduleGraph.findCircleNodes()) != null) {
+            // 定位环中的第一个节点
+            ModuleNode firstNodeInCircle = circleNodes.get(0);
+            // 将环中其余节点都合并至第一个节点中
+            for (int i = 1; i < circleNodes.size(); i++) {
+                moduleGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i));
+            }
+        }
+        moduleGraph.mergeEdges();
+
+    }
+
+
 }
 

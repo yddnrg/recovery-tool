@@ -17,6 +17,20 @@ public class ModuleEdge {
         type = new HashMap<DependencyType, Integer>();
     }
 
+    public ModuleEdge(double weight, ModuleNode fromNode, ModuleNode toNode) {
+        this.fromModuleNode = fromNode;
+        this.toModuleNode = toNode;
+        this.weight = weight;
+    }
+
+    public void setWeight(double weight) {
+        this.weight = weight;
+    }
+
+    public void setType(Map<DependencyType, Integer> type) {
+        this.type = type;
+    }
+
     public ModuleNode getFromModuleNode() {
         return fromModuleNode;
     }
@@ -67,8 +81,8 @@ public class ModuleEdge {
         if (tot == 0 && mix == 0) {
             if (pathA.size() == pathB.size()) {
                 return 1;
-            }  else {
-                return pathA.size() < pathB.size() ? (double)pathA.size() / (double)pathB.size() : (double)pathB.size() / (double)pathA.size();
+            } else {
+                return pathA.size() < pathB.size() ? (double) pathA.size() / (double) pathB.size() : (double) pathB.size() / (double) pathA.size();
             }
         }
         return mix / tot;
