@@ -56,6 +56,7 @@ public class ModuleGraph {
         return null;
     }
 
+
     public File generateDot() {
         // 生成dot语言格式的字符串
         String dotString = "digraph G {\n";
@@ -70,7 +71,7 @@ public class ModuleGraph {
         for (ModuleEdge moduleEdge : this.edges) {
             String fromName = toCamelCase(moduleEdge.getFromModuleNode().getNodeName());
             String toName = toCamelCase(moduleEdge.getToModuleNode().getNodeName());
-            dotString += fromName + " -> " + toName + " " + "[" + "label = " + moduleEdge.getWeight() + "]" + ";\n";
+            dotString += fromName + " -> " + toName + " " + "[" + "label = " + String.format("%.2f", moduleEdge.getWeight()) + "]" + ";\n";
         }
 
         dotString += "}";
@@ -156,6 +157,8 @@ public class ModuleGraph {
         outEdges.addAll(node2.getOutModuleEdges());
         mergedNode.setOutModuleEdges(outEdges);
 
+        mergedNode.setValidLine(node1.getValidLine() + node2.getValidLine());
+
         // 更新与合并节点相连的边的起点和终点
         for (ModuleEdge edge : inEdges) {
             if ((edge.getFromModuleNode() == node1 && edge.getToModuleNode() == node2) || (edge.getFromModuleNode() == node2 && edge.getToModuleNode() == node1)) {
@@ -221,6 +224,7 @@ public class ModuleGraph {
             mergedEdges.add(mergedEdge);
         }
         edges.addAll(mergedEdges);
+        dfsOpen(null, null, null, null, false);
         // 返回合并后的边列表
         return mergedEdges;
     }

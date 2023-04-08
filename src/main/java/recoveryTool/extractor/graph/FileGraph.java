@@ -63,7 +63,7 @@ public class FileGraph {
         for (FileEdge fileEdge : this.edges) {
             String fromName = toCamelCase(fileEdge.getFromFileNode().getNodeName());
             String toName = toCamelCase(fileEdge.getToFileNode().getNodeName());
-            dotString += fromName.substring(0, fromName.lastIndexOf('.')) + " -> " + toName.substring(0, toName.lastIndexOf('.')) + " " + "[" + "label = " + fileEdge.getWeight() + "]" + ";\n";
+            dotString += fromName.substring(0, fromName.lastIndexOf('.')) + " -> " + toName.substring(0, toName.lastIndexOf('.')) + " " + "[" + "label = " + String.format("%.2f", fileEdge.getWeight()) + "]" + ";\n";
         }
 
         dotString += "}";

@@ -12,6 +12,7 @@ public class ModuleNode {
     private List<FileNode> includedFiles;
     private List<String> path;//相对于项目根目录的公共父目录路径
     private String fullPath;//子图的公共绝对路径
+    private int validLine = 0;
 
 
     public ModuleNode() {
@@ -23,6 +24,14 @@ public class ModuleNode {
         this.nodeName = name;
         this.inModuleEdges = new ArrayList<ModuleEdge>();
         this.outModuleEdges = new ArrayList<ModuleEdge>();
+    }
+
+    public int getValidLine() {
+        return validLine;
+    }
+
+    public void setValidLine(int validLine) {
+        this.validLine = validLine;
     }
 
     public String getNodeName() {

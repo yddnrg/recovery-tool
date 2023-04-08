@@ -221,7 +221,7 @@ public class ComponentGraphGenerator {
 
     private static int[] chooseKNode(List<ModuleNode> aloneNode) {
         int tot = moduleGraph.getNodes().size() - aloneNode.size();
-        tot = (int) Math.ceil((double) tot / 3);
+        tot = (int) Math.ceil((double) tot / 2);
         int[] ans = new int[tot];
         int cnt = 0;
         for (int i = 0; i < moduleGraph.getNodes().size(); i++) {
@@ -261,9 +261,8 @@ public class ComponentGraphGenerator {
         List<ModuleNode> aloneNode = moduleGraph.getAloneNode();
         // 构建图的节点、边和边权重信息
         List<ModuleNode> nodes = moduleGraph.getNodes();
-        //有这么多非孤立的点
+        //非孤立的点个数
         int n = moduleGraph.getNodes().size() - aloneNode.size();
-
 
         // 根据边的权值构建图的相似度矩阵
         double[][] similarityMatrix = buildSimilarityMatrix(n, nodes);

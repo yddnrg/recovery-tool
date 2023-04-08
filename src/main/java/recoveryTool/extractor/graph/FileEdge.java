@@ -68,7 +68,5 @@ public class FileEdge {
             }
         }
         return mix / tot;
-
-
     }
 }

@@ -72,6 +72,10 @@ public class ModuleGraphGenerator {
         moduleNode.setPath(fileNodeList.get(0).getPath());
         String relativePath = fileNodeList.get(0).getRelativePath();
         moduleNode.setNodeName(relativePath.substring(0, relativePath.lastIndexOf('\\')));
+        for (FileNode fileNode : fileNodeList) {
+            int lines = moduleNode.getValidLine() + fileNode.getValidLine();
+            moduleNode.setValidLine(lines);
+        }
         return moduleNode;
     }
 
@@ -156,6 +160,11 @@ public class ModuleGraphGenerator {
             moduleGraph.getNodes().add(newModuleNode);
         }
     }
+
+    private void preprocess() {
+        mergeCouplesNode();
+    }
+
 
     private List<List<FileNode>> getConnectedNodes(List<FileNode> includedFiles) {
         Set<FileNode> visited = new HashSet<FileNode>();
