@@ -13,6 +13,7 @@ public class ModuleNode {
     private List<String> path;//相对于项目根目录的公共父目录路径
     private String fullPath;//子图的公共绝对路径
     private int validLine = 0;
+    private double weight = -1;
 
 
     public ModuleNode() {
@@ -24,6 +25,20 @@ public class ModuleNode {
         this.nodeName = name;
         this.inModuleEdges = new ArrayList<ModuleEdge>();
         this.outModuleEdges = new ArrayList<ModuleEdge>();
+    }
+
+    public double getWeight() {
+        if (this.weight != -1) {
+            return this.weight;
+        }
+        weight = 0;
+        for (ModuleEdge edge : this.getOutModuleEdges()) {
+            weight += edge.getWeight();
+        }
+        for (ModuleEdge edge : this.getInModuleEdges()) {
+            weight += edge.getWeight();
+        }
+        return this.weight;
     }
 
     public int getValidLine() {

@@ -28,13 +28,14 @@ public class Main {
         ModuleGraph moduleGraph = ModuleGraph.getInstance();
         File fileGraphDot = null, moduleGraphDot = null;
         try {
-            fileGraphGenerator.generateFileGraphNode("D:\\workplace\\ddl\\毕设\\recoveryTool");
-            fileGraphGenerator.generateFileGraphEdge("D:\\workplace\\ddl\\毕设\\recoveryTool");
+            fileGraphGenerator.generateFileGraphNode("D:\\workplace\\ddl\\毕设\\forTest");
+            fileGraphGenerator.generateFileGraphEdge("D:\\workplace\\ddl\\毕设\\forTest");
             fileGraphDot = fileGraph.generateDot();
-            moduleGraphGenerator.generateModuleGraph();
-            moduleGraphDot = moduleGraph.generateDot();
             MutableGraph fileG = new Parser().read(fileGraphDot);
             Graphviz.fromGraph(fileG).render(Format.PNG).toFile(new File("file.png"));
+
+            moduleGraphGenerator.generateModuleGraph();
+            moduleGraphDot = moduleGraph.generateDot();
             MutableGraph moduleG = new Parser().read(moduleGraphDot);
             Graphviz.fromGraph(moduleG).render(Format.PNG).toFile(new File("module.png"));
         } catch (IOException e) {
