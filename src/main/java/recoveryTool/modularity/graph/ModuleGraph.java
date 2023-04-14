@@ -154,11 +154,23 @@ public class ModuleGraph {
         return ans;
     }
 
+    public List<String> getCommonPath(ModuleNode node1, ModuleNode node2) {
+        List<String> path1 = node1.getPath(), path2 = node2.getPath(), commonPath = new ArrayList<>();
+        int i = 0;
+        for (i = 0; i < path1.size() && i < path2.size(); i++) {
+            if (!path1.get(i).equals(path2.get(i))) {
+                break;
+            }
+            commonPath.add(path1.get(i));
+        }
+        return commonPath;
+    }
+
     public ModuleNode mergeNodes(ModuleNode node1, ModuleNode node2, List<ModuleNode> domainNodes) {
         // 创建一个新的 ModuleNode 对象来表示合并后的节点
         ModuleNode mergedNode = new ModuleNode();
         mergedNode.setNodeName(node1.getNodeName() + "and" + node2.getNodeName());
-        mergedNode.setPath(node1.getPath());
+        mergedNode.setPath(getCommonPath(node1, node2));
 
         // 合并两个节点的入边和出边列表
         List<ModuleEdge> inEdges = new ArrayList<>();
@@ -287,31 +299,31 @@ public class ModuleGraph {
 
         for (ModuleNode node : nodes) {
             if (domainNodes.contains(node)) {
-            for (int i = 0; i < node.getOutModuleEdges().size(); i++) {
-                for (int j = i + 1; j < node.getOutModuleEdges().size(); j++) {
-                    ModuleNode B = node.getOutModuleEdges().get(i).getToModuleNode();
-                    ModuleNode C = node.getOutModuleEdges().get(j).getToModuleNode();
-                    if (!B.equals(C)) {
-                        Set<ModuleNode> visited = new HashSet<>();
-                        Stack<ModuleNode> stack = new Stack<>();
-                        List<ModuleNode> path = null;
+                for (int i = 0; i < node.getOutModuleEdges().size(); i++) {
+                    for (int j = i + 1; j < node.getOutModuleEdges().size(); j++) {
+                        ModuleNode B = node.getOutModuleEdges().get(i).getToModuleNode();
+                        ModuleNode C = node.getOutModuleEdges().get(j).getToModuleNode();
+                        if (!B.equals(C)) {
+                            Set<ModuleNode> visited = new HashSet<>();
+                            Stack<ModuleNode> stack = new Stack<>();
+                            List<ModuleNode> path = null;
 
 
-                        path = dfsOpen(B, C, visited, stack);
-                        visited.clear();
-                        if (path == null) {
-                            dfsOpen(C, B, visited, stack);
+                            path = dfsOpen(B, C, visited, stack);
                             visited.clear();
-                        }
+                            if (path == null) {
+                                dfsOpen(C, B, visited, stack);
+                                visited.clear();
+                            }
 
-                        if (path != null) {
-                            path.add(node);
-                            return path;
-                        }
+                            if (path != null) {
+                                path.add(node);
+                                return path;
+                            }
 
+                        }
                     }
                 }
-            }
             }
         }
         return null;
@@ -339,7 +351,6 @@ public class ModuleGraph {
         circle.remove(node);
         return false;
     }
-
 
 
     private void dfsTransitive(ModuleNode start, ModuleNode end, Set<ModuleNode> visited, Set<ModuleNode> commonNodes, Stack<ModuleNode> stack, Map<ModuleNode, List<List<ModuleNode>>> paths) {

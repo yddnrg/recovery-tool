@@ -63,9 +63,11 @@ public class ModuleEdge {
             int count = this.type.get(dependencyType);
             dependencyCom += dependencyType.getWeight() * count;
         }
+        dependencyCom /= Math.log(this.fromModuleNode.getValidLine());
         this.weight = dependencyCom * dirSim;
         return this.weight;
     }
+
     public double calculateWeight() {
         double dirSim = jaccardDistance(this.fromModuleNode, this.toModuleNode);
         double dependencyCom = 0;

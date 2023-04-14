@@ -45,6 +45,7 @@ public class FileEdge {
             int count = this.type.get(dependencyType);
             dependencyCom += dependencyType.getWeight() * count;
         }
+        dependencyCom /= Math.log(this.fromFileNode.getValidLine());
         this.weight = dependencyCom * dirSim;
         return this.weight;
     }
@@ -64,7 +65,7 @@ public class FileEdge {
             if (pathA.size() == pathB.size()) {
                 return 1;
             } else {
-                return pathA.size() < pathB.size() ? (double)pathA.size() / (double)pathB.size() : (double)pathB.size() / (double)pathA.size();
+                return pathA.size() < pathB.size() ? (double) pathA.size() / (double) pathB.size() : (double) pathB.size() / (double) pathA.size();
             }
         }
         return mix / tot;

@@ -34,7 +34,6 @@ public class ModuleGraphGenerator {
         for (String path : dirMap.keySet()) {
             ModuleNode moduleNode = mergeFileNode(dirMap.get(path));
             moduleNode.setFullPath(path);
-            moduleNode.setNodeName(path);
             moduleGraph.getNodes().add(moduleNode);
         }
 
@@ -47,11 +46,6 @@ public class ModuleGraphGenerator {
         for (ModuleNode moduleNode : moduleGraph.getNodes()) {
             getModuleEdge(moduleNode);
         }
-
-        moduleGraph.sortNode();
-
-        preprocess();
-
 
     }
 
@@ -166,7 +160,7 @@ public class ModuleGraphGenerator {
         }
     }
 
-    private void preprocess() {
+    public void preprocess() {
         List<ModuleNode> domainList = null;
         domainList = moduleGraph.getDomainNodes();
         mergeCouplesNode(domainList);
