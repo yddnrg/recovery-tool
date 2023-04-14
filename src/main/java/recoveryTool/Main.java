@@ -2,24 +2,16 @@ package recoveryTool;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-
 import guru.nidi.graphviz.engine.Format;
 import guru.nidi.graphviz.engine.Graphviz;
 import guru.nidi.graphviz.model.MutableGraph;
-import org.apache.commons.lang3.ArrayUtils;
-import org.apache.commons.math3.ml.clustering.*;
-import org.apache.commons.math3.ml.distance.EuclideanDistance;
 import recoveryTool.componentization.ComponentGraphGenerator;
 import recoveryTool.componentization.graph.ComponentGraph;
-import recoveryTool.componentization.graph.ComponentNode;
 import recoveryTool.extractor.FileGraphGenerator;
-import recoveryTool.extractor.graph.FileEdge;
 import recoveryTool.extractor.graph.FileGraph;
 import recoveryTool.modularity.ModuleGraphGenerator;
 import recoveryTool.modularity.graph.ModuleGraph;
-import recoveryTool.modularity.graph.ModuleNode;
+
 
 import guru.nidi.graphviz.parse.Parser;
 

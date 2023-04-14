@@ -1,7 +1,6 @@
 package recoveryTool.modularity.graph;
 
 import recoveryTool.extractor.graph.DependencyType;
-import recoveryTool.extractor.graph.FileNode;
 
 import java.util.HashMap;
 import java.util.List;

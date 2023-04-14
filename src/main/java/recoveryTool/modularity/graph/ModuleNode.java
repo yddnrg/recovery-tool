@@ -97,13 +97,7 @@ public class ModuleNode {
         this.fullPath = fullPath;
     }
 
-    public void addOutEdge(ModuleEdge edge1) {
-        this.outModuleEdges.add(edge1);
-    }
 
-    public void addInEdge(ModuleEdge edge1) {
-        this.inModuleEdges.add(edge1);
-    }
 
     public void setInModuleEdges(List<ModuleEdge> inModuleEdges) {
         this.inModuleEdges = inModuleEdges;

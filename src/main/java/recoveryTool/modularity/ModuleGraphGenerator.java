@@ -160,16 +160,7 @@ public class ModuleGraphGenerator {
         }
     }
 
-    public void preprocess() {
-        List<ModuleNode> domainList = null;
-        domainList = moduleGraph.getDomainNodes();
-        mergeCouplesNode(domainList);
-        mergeCloseCircle(domainList);
-        mergeOpenCircle(domainList);
-        mergeTransitiveCircle(domainList);
 
-
-    }
 
 
     private List<List<FileNode>> getConnectedNodes(List<FileNode> includedFiles) {
@@ -208,117 +199,6 @@ public class ModuleGraphGenerator {
         }
     }
 
-    public void mergeCouplesNode(List<ModuleNode> domainNodes) {
-        // 遍历图中的所有边，找到所有存在双向依赖的边
-        boolean hasCouples;
-        List<ModuleEdge> edges = new ArrayList<>(moduleGraph.getEdges());
-        do {
-            hasCouples = false;
-            for (ModuleEdge edge : edges) {
-                if (moduleGraph.getEdges().contains(edge)) {
-                    ModuleNode pre = edge.getFromModuleNode();
-                    ModuleNode post = edge.getToModuleNode();
-                    // 检查是否存在反向依赖边，即双向依赖
-                    if (moduleGraph.existEdge(post, pre)) {
-                        // 合并两个节点
-                        if (domainNodes.contains(pre)) {
-                            moduleGraph.mergeNodes(pre, post, domainNodes);
-                        } else if (domainNodes.contains(post)) {
-                            moduleGraph.mergeNodes(post, pre, domainNodes);
-                        } else {
-                            moduleGraph.mergeNodes(pre, post, null);
-                        }
 
-                        hasCouples = true;
-                    }
-                }
-            }
-        } while (hasCouples);
-        moduleGraph.mergeEdges();
-    }
-
-    public void mergeCloseCircle(List<ModuleNode> domainNodes) {
-        // 使用深度优先搜索算法寻找图中的环结构
-        List<ModuleNode> circleNodes;
-        while ((circleNodes = moduleGraph.findCloseCircleNodes(domainNodes)) != null) {
-            boolean containDomain = false;
-            int i = 0;
-            for (i = 0; i < circleNodes.size(); i++) {
-                if (domainNodes.contains(circleNodes.get(i))) {
-                    containDomain = true;
-                    break;
-                }
-            }
-            if (containDomain) {
-                // 定位环中的第一个节点
-                int firstId = i;
-                ModuleNode firstNodeInCircle = circleNodes.get(firstId);
-                // 将环中其余节点都合并至第一个节点中
-                for (i = 0; i < circleNodes.size(); i++) {
-                    if (i != firstId) {
-                        firstNodeInCircle = moduleGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
-                    }
-                }
-            }
-        }
-        moduleGraph.mergeEdges();
-
-    }
-
-    public void mergeOpenCircle(List<ModuleNode> domainNodes) {
-        // 使用深度优先搜索算法寻找图中的环结构
-        List<ModuleNode> circleNodes;
-        while ((circleNodes = moduleGraph.findOpenCircleNodes(domainNodes)) != null) {
-            boolean containDomain = false;
-            int i = 0;
-            for (i = 0; i < circleNodes.size(); i++) {
-                if (domainNodes.contains(circleNodes.get(i))) {
-                    containDomain = true;
-                    break;
-                }
-            }
-            if (containDomain) {
-                // 定位环中的第一个节点
-                int firstId = i;
-                ModuleNode firstNodeInCircle = circleNodes.get(firstId);
-                // 将环中其余节点都合并至第一个节点中
-                for (i = 0; i < circleNodes.size(); i++) {
-                    if (i != firstId) {
-                        firstNodeInCircle = moduleGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
-                    }
-                }
-            }
-        }
-        moduleGraph.mergeEdges();
-
-    }
-
-    public void mergeTransitiveCircle(List<ModuleNode> domainNodes) {
-        // 使用深度优先搜索算法寻找图中的环结构
-        List<ModuleNode> circleNodes;
-        while ((circleNodes = moduleGraph.findTransitiveCircle(domainNodes)) != null) {
-            boolean containDomain = false;
-            int i = 0;
-            for (i = 0; i < circleNodes.size(); i++) {
-                if (domainNodes.contains(circleNodes.get(i))) {
-                    containDomain = true;
-                    break;
-                }
-            }
-            if (containDomain) {
-                // 定位环中的第一个节点
-                int firstId = i;
-                ModuleNode firstNodeInCircle = circleNodes.get(firstId);
-                // 将环中其余节点都合并至第一个节点中
-                for (i = 0; i < circleNodes.size(); i++) {
-                    if (i != firstId) {
-                        firstNodeInCircle = moduleGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
-                    }
-                }
-            }
-
-        }
-        moduleGraph.mergeEdges();
-    }
 }
 

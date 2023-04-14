@@ -1,29 +1,16 @@
 package recoveryTool.extractor;
 
-import org.eclipse.core.internal.runtime.Activator;
-import org.osgi.framework.BundleContext;
-import org.osgi.util.tracker.ServiceTracker;
+
 import recoveryTool.extractor.graph.DependencyType;
 import recoveryTool.extractor.graph.FileEdge;
 import recoveryTool.extractor.graph.FileNode;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.eclipse.core.resources.IFile;
-import org.eclipse.core.resources.IWorkspace;
-import org.eclipse.core.resources.IWorkspaceRoot;
-import org.eclipse.core.resources.ResourcesPlugin;
-import org.eclipse.core.runtime.IPath;
-import org.eclipse.core.runtime.Path;
-import org.eclipse.jdt.core.ICompilationUnit;
-import org.eclipse.jdt.core.IJavaProject;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.core.dom.*;
 
 import java.io.File;
 import java.util.*;
-
-import org.eclipse.core.resources.*;
-import org.eclipse.core.runtime.*;
 
 
 public class DependencyExtractor {
@@ -103,7 +90,7 @@ public class DependencyExtractor {
         nodeMap = fileGraphGenerator.getFileGraph().getNodes();
         for (File fileA : fileGraphGenerator.getFileList()) {
             for (File fileB : fileGraphGenerator.getFileList()) {
-                if (fileA == fileB) {
+                if (fileA == fileB || fileB.getName().equals("Main.java") || fileA.getName().equals("Main.java")) {
                     continue;
                 }
                 CompilationUnit compilationUnitA = generateAST(fileA);
@@ -243,6 +230,48 @@ public class DependencyExtractor {
         return implementsB;
     }
 
+    private int dfs(Type aType, CompilationUnit classB, int cnt, int deep) {
+        ITypeBinding aTypeBinding = aType.resolveBinding();
+        String aTypeName = aTypeBinding.getQualifiedName();
+        if (classB.types().get(0) instanceof TypeDeclaration) {
+            TypeDeclaration[] typesB = (TypeDeclaration[]) classB.types().toArray(new TypeDeclaration[0]);
+            // 遍历所有的类声明
+            for (TypeDeclaration typeB : typesB) {
+                // 判断类型信息是否为B
+                ITypeBinding bTypeBinding = typeB.resolveBinding();
+                String bTypeName = bTypeBinding.getQualifiedName();
+                if ((aTypeName.equals(bTypeName)) || (deep != 0 && aTypeName.equals(bTypeName.subSequence(bTypeName.lastIndexOf(".") + 1, bTypeName.length())))) {
+                    // 如果类型相同，则存在组合或关联关系
+                    cnt++;
+                }
+            }
+        } else {
+            EnumDeclaration[] typesB = (EnumDeclaration[]) classB.types().toArray(new EnumDeclaration[0]);
+            // 遍历所有的类声明
+            for (EnumDeclaration typeB : typesB) {
+                // 判断类型信息是否为B
+                ITypeBinding bTypeBinding = typeB.resolveBinding();
+                String bTypeName = bTypeBinding.getQualifiedName();
+                if ((aTypeName.equals(bTypeName)) || (deep != 0 && aTypeName.equals(bTypeName.subSequence(bTypeName.lastIndexOf(".") + 1, bTypeName.length())))) {
+                    // 如果类型相同，则存在组合或关联关系
+                    cnt++;
+                }
+            }
+
+        }
+        if (aType.isParameterizedType()) {
+            ParameterizedType aTmpType = (ParameterizedType) aType;
+            for (Object type : aTmpType.typeArguments()) {
+                ITypeBinding bbTypeBinding = ((Type) type).resolveBinding();
+                if (type instanceof Type) {
+                    cnt = dfs((Type) type, classB, cnt, deep + 1);
+                }
+            }
+
+        }
+        return cnt;
+    }
+
     /**
      * 判断类A与类B关联，并输出关联次数
      *
@@ -252,13 +281,12 @@ public class DependencyExtractor {
      */
     private int countCouplingAndAssociation(CompilationUnit classA, CompilationUnit classB) {
         // 获取A和B中的所有类声明
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
+        if (!(classA.types().get(0) instanceof TypeDeclaration)) {
             return 0;
         }
-        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
-        TypeDeclaration[] typesB = (TypeDeclaration[]) classB.types().toArray(new TypeDeclaration[0]);
         //计算关联次数
         int cnt = 0;
+        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
 
         // 遍历所有的类声明
         for (TypeDeclaration typeA : typesA) {
@@ -266,18 +294,7 @@ public class DependencyExtractor {
             FieldDeclaration[] aFields = typeA.getFields();
             for (FieldDeclaration aField : aFields) {
                 // 获取FieldDeclaration的类型信息
-                ITypeBinding aTypeBinding = aField.getType().resolveBinding();
-                if (aTypeBinding != null) {
-                    String aTypeName = aTypeBinding.getQualifiedName();
-                    for (TypeDeclaration typeB : typesB) {
-                        // 判断类型信息是否为B
-                        ITypeBinding bTypeBinding = typeB.resolveBinding();
-                        if (aTypeName.equals(bTypeBinding.getQualifiedName())) {
-                            // 如果类型相同，则存在组合或关联关系
-                            cnt++;
-                        }
-                    }
-                }
+                cnt = dfs(aField.getType(), classB, cnt, 0);
             }
         }
         return cnt;

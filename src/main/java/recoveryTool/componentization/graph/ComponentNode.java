@@ -1,7 +1,6 @@
 package recoveryTool.componentization.graph;
 
 import recoveryTool.modularity.graph.ModuleNode;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -89,6 +88,13 @@ public class ComponentNode {
 
     public void setInComponentEdges(List<ComponentEdge> inComponentEdges) {
         this.inComponentEdges = inComponentEdges;
+    }
+    public void addOutEdge(ComponentEdge edge1) {
+        this.outComponentEdges.add(edge1);
+    }
+
+    public void addInEdge(ComponentEdge edge1) {
+        this.inComponentEdges.add(edge1);
     }
 }
 

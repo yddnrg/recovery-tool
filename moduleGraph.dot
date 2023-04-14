@@ -1,27 +1,16 @@
 digraph G {
 srcMainJavaRecoveryToolExtractor0;
-srcMainJavaRecoveryToolExtractor1;
-srcMainJavaRecoveryToolExtractor2;
 srcMainJavaRecoveryToolComponentizationGraph0;
-srcMainJavaRecoveryTool0;
 srcMainJavaRecoveryToolModularityGraph0;
 srcMainJavaRecoveryToolComponentization0;
 srcMainJavaRecoveryToolExtractorGraph0;
-srcMainJavaRecoveryToolExtractorGraph1;
 srcMainJavaRecoveryToolModularity0;
-srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolExtractor2 [label = 0.21];
-srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolComponentizationGraph0 [label = 0.34];
-srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolComponentizationGraph0 [label = 0.99];
-srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.34];
-srcMainJavaRecoveryToolModularity0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 1.05];
-srcMainJavaRecoveryToolComponentizationGraph0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.17];
-srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 2.82];
-srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolComponentization0 [label = 0.21];
-srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.34];
-srcMainJavaRecoveryToolModularityGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.32];
-srcMainJavaRecoveryToolModularity0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.31];
-srcMainJavaRecoveryToolExtractor2 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 1.07];
-srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.10];
-srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolModularity0 [label = 0.21];
-srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolModularity0 [label = 0.11];
+srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolComponentizationGraph0 [label = 4.51];
+srcMainJavaRecoveryToolComponentizationGraph0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.40];
+srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.28];
+srcMainJavaRecoveryToolModularity0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 1.15];
+srcMainJavaRecoveryToolComponentizationGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.24];
+srcMainJavaRecoveryToolModularityGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.71];
+srcMainJavaRecoveryToolExtractor0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 1.87];
+srcMainJavaRecoveryToolModularity0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.34];
 }

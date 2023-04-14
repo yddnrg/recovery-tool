@@ -1,5 +1,6 @@
 package recoveryTool.componentization.graph;
 
+import com.kitfox.svg.A;
 import recoveryTool.extractor.graph.DependencyType;
 import recoveryTool.modularity.graph.ModuleNode;
 
@@ -117,21 +118,9 @@ public class ComponentGraph {
 
     public List<ComponentNode> getDomainNodes() {
         this.sortNode();
-        int len = (int) Math.ceil(((double) this.nodes.size()) / 10);
+        int len = (int) Math.ceil(((double) this.nodes.size()) / 3);
 
         return new ArrayList(this.nodes.subList(0, len));
-    }
-
-    public List<String> getCommonPath(ComponentNode node1, ComponentNode node2) {
-        List<String> path1 = node1.getPath(), path2 = node2.getPath(), commonPath = new ArrayList<>();
-        int i = 0;
-        for (i = 0; i < path1.size() && i < path2.size(); i++) {
-            if (!path1.get(i).equals(path2.get(i))) {
-                break;
-            }
-            commonPath.add(path1.get(i));
-        }
-        return commonPath;
     }
 
     public void sortNode() {
@@ -155,7 +144,7 @@ public class ComponentGraph {
 
 
     public ComponentNode mergeNodes(ComponentNode node1, ComponentNode node2, List<ComponentNode> domainNodes) {
-        // 创建一个新的 ModuleNode 对象来表示合并后的节点
+        // 创建一个新的 ComponentNode 对象来表示合并后的节点
         ComponentNode mergedNode = new ComponentNode();
         mergedNode.setNodeName(node1.getNodeName() + "and" + node2.getNodeName());
         mergedNode.setPath(getCommonPath(node1, node2));
@@ -173,15 +162,24 @@ public class ComponentGraph {
 
         mergedNode.setValidLine(node1.getValidLine() + node2.getValidLine());
 
+        mergedNode.setIncludedModules(new ArrayList<ModuleNode>());
+        mergedNode.getIncludedModules().addAll(node1.getIncludedModules());
+        mergedNode.getIncludedModules().addAll(node2.getIncludedModules());
+
         // 更新与合并节点相连的边的起点和终点
         for (int i = 0; i < inEdges.size(); i++) {
             ComponentEdge edge = inEdges.get(i);
             if ((edge.getFromComponentNode() == node1 && edge.getToComponentNode() == node2) || (edge.getFromComponentNode() == node2 && edge.getToComponentNode() == node1)) {
                 this.edges.remove(edge);
+                node1.getInComponentEdges().remove(edge);
+                node2.getInComponentEdges().remove(edge);
+                node1.getOutComponentEdges().remove(edge);
+                node2.getOutComponentEdges().remove(edge);
                 inEdges.set(i, null);
                 continue;
             }
-
+            node1.getInComponentEdges().remove(edge);
+            node2.getInComponentEdges().remove(edge);
             edge.setToComponentNode(mergedNode);
 
         }
@@ -189,10 +187,15 @@ public class ComponentGraph {
             ComponentEdge edge = outEdges.get(i);
             if ((edge.getFromComponentNode() == node1 && edge.getToComponentNode() == node2) || (edge.getFromComponentNode() == node2 && edge.getToComponentNode() == node1)) {
                 this.edges.remove(edge);
+                node1.getInComponentEdges().remove(edge);
+                node2.getInComponentEdges().remove(edge);
+                node1.getOutComponentEdges().remove(edge);
+                node2.getOutComponentEdges().remove(edge);
                 outEdges.set(i, null);
                 continue;
             }
-
+            node1.getOutComponentEdges().remove(edge);
+            node2.getOutComponentEdges().remove(edge);
             edge.setFromComponentNode(mergedNode);
 
         }
@@ -226,7 +229,7 @@ public class ComponentGraph {
                 if (edge2 == null) continue;
 
                 if (edge1.getFromComponentNode() == edge2.getFromComponentNode() && edge1.getToComponentNode() == edge2.getToComponentNode()) {
-                    // 创建一个新的 ModuleEdge 对象来表示合并后的边
+                    // 创建一个新的 ComponentEdge 对象来表示合并后的边
                     ComponentEdge mergedEdge = new ComponentEdge();
                     mergedEdge.setFromComponentNode(edge1.getFromComponentNode());
                     mergedEdge.setToComponentNode(edge1.getToComponentNode());
@@ -237,11 +240,22 @@ public class ComponentGraph {
                         int count = entry.getValue();
                         mergedEdge.getType().put(type, mergedEdge.getType().getOrDefault(type, 0) + count);
                     }
+
+                    ComponentNode from = mergedEdge.getFromComponentNode(), to = mergedEdge.getToComponentNode();
                     // 将合并后的边添加到新列表中
                     mergedEdges.add(mergedEdge);
+                    from.getOutComponentEdges().add(mergedEdge);
+                    to.getInComponentEdges().add(mergedEdge);
                     // 删除已合并的边
+                    mergedEdges.remove(edge1);
+                    mergedEdges.remove(edge2);
+                    from.getOutComponentEdges().remove(edge1);
+                    from.getOutComponentEdges().remove(edge2);
+                    to.getInComponentEdges().remove(edge1);
+                    to.getInComponentEdges().remove(edge2);
                     edges.set(i, null);
                     edges.set(j, null);
+                    edge1 = mergedEdge;
                 }
             }
         }
@@ -249,6 +263,215 @@ public class ComponentGraph {
         edges.removeAll(Collections.singleton(null));
         // 返回合并后的边列表
         return mergedEdges;
+    }
+
+    public List<ComponentNode> getAloneNode() {
+        List<ComponentNode> ans = new ArrayList<ComponentNode>();
+        for (ComponentNode node : this.nodes) {
+            if (node.getOutComponentEdges().isEmpty() && node.getInComponentEdges().isEmpty()) {
+                ans.add(node);
+            }
+        }
+        return ans;
+    }
+
+    public List<String> getCommonPath(ComponentNode node1, ComponentNode node2) {
+        List<String> path1 = node1.getPath(), path2 = node2.getPath(), commonPath = new ArrayList<>();
+        int i = 0;
+        for (i = 0; i < path1.size() && i < path2.size(); i++) {
+            if (!path1.get(i).equals(path2.get(i))) {
+                break;
+            }
+            commonPath.add(path1.get(i));
+        }
+        return commonPath;
+    }
+
+
+    public boolean existEdge(ComponentNode from, ComponentNode to) {
+        for (ComponentEdge edge : from.getOutComponentEdges()) {
+            if (edge.getToComponentNode() == to) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public List<ComponentNode> findCloseCircleNodes(List<ComponentNode> domainNodes) {
+        Set<ComponentNode> visited = new HashSet<ComponentNode>();
+        List<ComponentNode> circle = new LinkedList<ComponentNode>();
+        // 使用深度优先搜索算法寻找图中的环结构
+        for (ComponentNode node : nodes) {
+            if (!visited.contains(node)) {
+                dfsClose(node, null, visited, circle);
+                boolean haveDomainNode = false;
+                for (ComponentNode domainNode : domainNodes) {
+                    if (circle.contains(domainNode)) {
+                        haveDomainNode = true;
+                        break;
+                    }
+                }
+                if (!circle.isEmpty() && haveDomainNode) {
+                    return circle;
+                }
+            }
+        }
+        return null;
+    }
+
+
+    public List<ComponentNode> findOpenCircleNodes(List<ComponentNode> domainNodes) {
+
+        for (ComponentNode node : nodes) {
+            if (domainNodes.contains(node)) {
+                for (int i = 0; i < node.getOutComponentEdges().size(); i++) {
+                    for (int j = i + 1; j < node.getOutComponentEdges().size(); j++) {
+                        ComponentNode B = node.getOutComponentEdges().get(i).getToComponentNode();
+                        ComponentNode C = node.getOutComponentEdges().get(j).getToComponentNode();
+                        if (!B.equals(C)) {
+                            Set<ComponentNode> visited = new HashSet<>();
+                            Stack<ComponentNode> stack = new Stack<>();
+                            List<ComponentNode> path = null;
+
+
+                            path = dfsOpen(B, C, visited, stack);
+                            visited.clear();
+                            if (path == null) {
+                                dfsOpen(C, B, visited, stack);
+                                visited.clear();
+                            }
+
+                            if (path != null) {
+                                path.add(node);
+                                return path;
+                            }
+
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean dfsClose(ComponentNode node, ComponentNode parent, Set<ComponentNode> visited, List<ComponentNode> circle) {
+        boolean over = false;
+        visited.add(node);
+        circle.add(node);
+        for (ComponentEdge edge : node.getOutComponentEdges()) {
+            ComponentNode next = edge.getToComponentNode();
+            if (next == parent) continue;
+            if (visited.contains(next) && circle.contains(next)) {
+                // 找到一个环结构
+                List<ComponentNode> tmp = circle.subList(circle.indexOf(next), circle.size());
+                circle = tmp;
+                return true;
+            } else if (!visited.contains(next)) {
+                over = dfsClose(next, node, visited, circle);
+            }
+            if (over) {
+                return true;
+            }
+        }
+        circle.remove(node);
+        return false;
+    }
+
+
+    private void dfsTransitive(ComponentNode start, ComponentNode end, Set<ComponentNode> visited, Set<ComponentNode> commonNodes, Stack<ComponentNode> stack, Map<ComponentNode, List<List<ComponentNode>>> paths) {
+        stack.push(start);
+        if (start == end) {
+            commonNodes.add(start);
+            List<ComponentNode> path = new ArrayList<>(stack);
+            paths.computeIfAbsent(start, k -> new ArrayList<>()).add(path);
+        }
+        visited.add(start);
+        for (ComponentEdge edge : start.getOutComponentEdges()) {
+            ComponentNode next = edge.getToComponentNode();
+            if (!visited.contains(next)) {
+                dfsTransitive(next, end, visited, commonNodes, stack, paths);
+            }
+        }
+        stack.pop();
+    }
+
+    private List<ComponentNode> dfsOpen(ComponentNode start, ComponentNode end, Set<ComponentNode> visited, Stack<ComponentNode> stack) {
+        stack.push(start);
+        if (start == end) {
+            return new ArrayList<>(stack);
+        }
+        visited.add(start);
+        for (ComponentEdge edge : start.getOutComponentEdges()) {
+            ComponentNode next = edge.getToComponentNode();
+            if (!visited.contains(next)) {
+                return dfsOpen(next, end, visited, stack);
+            }
+        }
+        stack.pop();
+        return null;
+    }
+
+    public void getEndNodes(ComponentNode start, Set<ComponentNode> visited, Set<ComponentNode> endNodes) {
+        visited.add(start);
+        if (start.getOutComponentEdges().isEmpty()) {
+            endNodes.add(start);
+        }
+        for (ComponentEdge edge : start.getOutComponentEdges()) {
+            ComponentNode next = edge.getToComponentNode();
+            if (!visited.contains(next)) {
+                getEndNodes(next, visited, endNodes);
+            }
+        }
+    }
+
+    public List<ComponentNode> findTransitiveCircle(List<ComponentNode> domainNodes) {
+
+        for (ComponentNode node : nodes) {
+            if (domainNodes.contains(node)) {
+                for (int i = 0; i < node.getOutComponentEdges().size(); i++) {
+                    for (int j = i + 1; j < node.getOutComponentEdges().size(); j++) {
+                        ComponentNode B = node.getOutComponentEdges().get(i).getToComponentNode();
+                        ComponentNode C = node.getOutComponentEdges().get(j).getToComponentNode();
+                        if (!B.equals(C)) {
+                            Set<ComponentNode> visited = new HashSet<>();
+                            Set<ComponentNode> commonNodes = new HashSet<>();
+                            Stack<ComponentNode> stack = new Stack<>();
+                            Map<ComponentNode, List<List<ComponentNode>>> paths = new HashMap<>();
+                            Set<ComponentNode> endNodesB = new HashSet<>();
+
+                            getEndNodes(B, visited, endNodesB);
+                            visited.clear();
+                            Set<ComponentNode> endNodesC = new HashSet<>();
+                            getEndNodes(C, visited, endNodesC);
+                            visited.clear();
+                            endNodesB.retainAll(endNodesC);
+
+                            for (ComponentNode endNode : endNodesB) {
+                                dfsTransitive(B, endNode, visited, commonNodes, stack, paths);
+                                visited.clear();
+                                dfsTransitive(C, endNode, visited, commonNodes, stack, paths);
+                                visited.clear();
+                                if (!commonNodes.isEmpty()) {
+                                    List<ComponentNode> circle = new ArrayList<>();
+                                    circle.add(node);
+                                    for (ComponentNode commonNode : commonNodes) {
+                                        for (List<ComponentNode> path : paths.get(commonNode)) {
+                                            for (ComponentNode pathNode : path) {
+                                                if (!circle.contains(pathNode)) {
+                                                    circle.add(pathNode);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    return circle;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     }
 }
 

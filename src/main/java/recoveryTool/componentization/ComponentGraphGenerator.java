@@ -11,8 +11,6 @@ import recoveryTool.componentization.graph.ComponentEdge;
 import recoveryTool.componentization.graph.ComponentGraph;
 import recoveryTool.componentization.graph.ComponentNode;
 import recoveryTool.extractor.graph.DependencyType;
-import recoveryTool.extractor.graph.FileGraph;
-import recoveryTool.modularity.ModuleGraphGenerator;
 import recoveryTool.modularity.graph.ModuleEdge;
 import recoveryTool.modularity.graph.ModuleGraph;
 import recoveryTool.modularity.graph.ModuleNode;
@@ -36,27 +34,160 @@ public class ComponentGraphGenerator {
 
     private ModuleGraph moduleGraph = ModuleGraph.getInstance();
     private ComponentGraph componentGraph = ComponentGraph.getInstance();
-    private ModuleGraphGenerator moduleGraphGenerator = ModuleGraphGenerator.getInstance();
 
     public void generateComponentGraph() {
         moduleGraph.sortNode();
-        moduleGraphGenerator.preprocess();
-
-        Map<Integer, List<ModuleNode>> clusters = new HashMap<>();
-        int[] labels = spectralCluster();
-        for (int i = 0; i < labels.length; i++) {
-            if (!clusters.containsKey(labels[i])) {
-                clusters.put(labels[i], new ArrayList<ModuleNode>());
-            }
-            clusters.get(labels[i]).add(moduleGraph.getNodes().get(i));
-        }
-        for (List<ModuleNode> list : clusters.values()) {
+        for (ModuleNode moduleNode : moduleGraph.getNodes()) {
+            List<ModuleNode> list = new ArrayList<ModuleNode>();
+            list.add(moduleNode);
             ComponentNode componentNode = mergeModuleNode(list);
             componentGraph.getNodes().add(componentNode);
         }
         for (ComponentNode node : componentGraph.getNodes()) {
             getComponentEdge(node);
         }
+
+        preprocess();
+
+//        Map<Integer, List<ComponentNode>> clusters = new HashMap<>();
+//        int[] labels = spectralCluster();
+//        for (int i = 0; i < labels.length; i++) {
+//            if (!clusters.containsKey(labels[i])) {
+//                clusters.put(labels[i], new ArrayList<ComponentNode>());
+//            }
+//            clusters.get(labels[i]).add(componentGraph.getNodes().get(i));
+//        }
+//        for (List<ComponentNode> list : clusters.values()) {
+//            ComponentNode mergedComponentNode = list.get(0);
+//            for (int i = 1; i < list.size(); i++) {
+//                ComponentNode   componentNode = list.get(i);
+//                mergedComponentNode = componentGraph.mergeNodes(mergedComponentNode, componentNode, null);
+//            }
+//        }
+//
+//        componentGraph.mergeEdges();
+    }
+
+    private void preprocess() {
+        List<ComponentNode> domainList = null;
+        domainList = componentGraph.getDomainNodes();
+        mergeCouplesNode(domainList);
+        mergeCloseCircle(domainList);
+        mergeOpenCircle(domainList);
+        mergeTransitiveCircle(domainList);
+    }
+
+    public void mergeCouplesNode(List<ComponentNode> domainNodes) {
+        // 遍历图中的所有边，找到所有存在双向依赖的边
+        boolean hasCouples;
+        List<ComponentEdge> edges = new ArrayList<>(componentGraph.getEdges());
+        do {
+            hasCouples = false;
+            for (ComponentEdge edge : edges) {
+                if (componentGraph.getEdges().contains(edge)) {
+                    ComponentNode pre = edge.getFromComponentNode();
+                    ComponentNode post = edge.getToComponentNode();
+                    // 检查是否存在反向依赖边，即双向依赖
+                    if (componentGraph.existEdge(post, pre)) {
+                        // 合并两个节点
+                        if (domainNodes.contains(pre)) {
+                            componentGraph.mergeNodes(pre, post, domainNodes);
+                        } else if (domainNodes.contains(post)) {
+                            componentGraph.mergeNodes(post, pre, domainNodes);
+                        } else {
+                            componentGraph.mergeNodes(pre, post, null);
+                        }
+
+                        hasCouples = true;
+                    }
+                }
+            }
+        } while (hasCouples);
+        componentGraph.mergeEdges();
+    }
+
+    public void mergeCloseCircle(List<ComponentNode> domainNodes) {
+        // 使用深度优先搜索算法寻找图中的环结构
+        List<ComponentNode> circleNodes;
+        while ((circleNodes = componentGraph.findCloseCircleNodes(domainNodes)) != null) {
+            boolean containDomain = false;
+            int i = 0;
+            for (i = 0; i < circleNodes.size(); i++) {
+                if (domainNodes.contains(circleNodes.get(i))) {
+                    containDomain = true;
+                    break;
+                }
+            }
+            if (containDomain) {
+                // 定位环中的第一个节点
+                int firstId = i;
+                ComponentNode firstNodeInCircle = circleNodes.get(firstId);
+                // 将环中其余节点都合并至第一个节点中
+                for (i = 0; i < circleNodes.size(); i++) {
+                    if (i != firstId) {
+                        firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
+                    }
+                }
+            }
+        }
+        componentGraph.mergeEdges();
+
+    }
+
+    public void mergeOpenCircle(List<ComponentNode> domainNodes) {
+        // 使用深度优先搜索算法寻找图中的环结构
+        List<ComponentNode> circleNodes;
+        while ((circleNodes = componentGraph.findOpenCircleNodes(domainNodes)) != null) {
+            boolean containDomain = false;
+            int i = 0;
+            for (i = 0; i < circleNodes.size(); i++) {
+                if (domainNodes.contains(circleNodes.get(i))) {
+                    containDomain = true;
+                    break;
+                }
+            }
+            if (containDomain) {
+                // 定位环中的第一个节点
+                int firstId = i;
+                ComponentNode firstNodeInCircle = circleNodes.get(firstId);
+                // 将环中其余节点都合并至第一个节点中
+                for (i = 0; i < circleNodes.size(); i++) {
+                    if (i != firstId) {
+                        firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
+                    }
+                }
+            }
+        }
+        componentGraph.mergeEdges();
+
+    }
+
+    public void mergeTransitiveCircle(List<ComponentNode> domainNodes) {
+        // 使用深度优先搜索算法寻找图中的环结构
+        List<ComponentNode> circleNodes;
+        while ((circleNodes = componentGraph.findTransitiveCircle(domainNodes)) != null) {
+            boolean containDomain = false;
+            int i = 0;
+            for (i = 0; i < circleNodes.size(); i++) {
+                if (domainNodes.contains(circleNodes.get(i))) {
+                    containDomain = true;
+                    break;
+                }
+            }
+            if (containDomain) {
+                // 定位环中的第一个节点
+                int firstId = i;
+                ComponentNode firstNodeInCircle = circleNodes.get(firstId);
+                // 将环中其余节点都合并至第一个节点中
+                for (i = 0; i < circleNodes.size(); i++) {
+                    if (i != firstId) {
+                        firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
+                    }
+                }
+            }
+
+        }
+        componentGraph.mergeEdges();
     }
 
     private ComponentNode mergeModuleNode(List<ModuleNode> moduleNodeList) {
@@ -144,17 +275,17 @@ public class ComponentGraphGenerator {
 
 
     // 根据边的权值构建图的相似度矩阵
-    public double[][] buildSimilarityMatrix(int n, List<ModuleNode> nodes) {
-        List<ModuleNode> nodeList = moduleGraph.getNodes();
+    public double[][] buildSimilarityMatrix(int n, List<ComponentNode> nodes) {
+        List<ComponentNode> nodeList = componentGraph.getNodes();
         double[][] similarityMatrix = new double[n][n];
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < n; j++) {
                 similarityMatrix[i][j] = 0;
             }
         }
-        for (ModuleEdge edge : moduleGraph.getEdges()) {
-            int row = nodeList.indexOf(edge.getFromModuleNode());
-            int col = nodeList.indexOf(edge.getToModuleNode());
+        for (ComponentEdge edge : componentGraph.getEdges()) {
+            int row = nodeList.indexOf(edge.getFromComponentNode());
+            int col = nodeList.indexOf(edge.getToComponentNode());
             similarityMatrix[row][col] += edge.getWeight();
             similarityMatrix[col][row] += edge.getWeight();
         }
@@ -326,13 +457,13 @@ public class ComponentGraphGenerator {
         return vectors;
     }
 
-    private int[] chooseKNode(List<ModuleNode> aloneNode) {
-        int tot = moduleGraph.getNodes().size() - aloneNode.size();
-        tot = (int) Math.ceil((double) tot / 3);
+    private int[] chooseKNode(List<ComponentNode> aloneNode) {
+        int tot = componentGraph.getNodes().size() - aloneNode.size();
+        tot = (int) Math.ceil((double) tot / 2);
         int[] ans = new int[tot];
         int cnt = 0;
-        for (int i = 0; i < moduleGraph.getNodes().size(); i++) {
-            ModuleNode node = moduleGraph.getNodes().get(i);
+        for (int i = 0; i < componentGraph.getNodes().size(); i++) {
+            ComponentNode node = componentGraph.getNodes().get(i);
             if ((!aloneNode.contains(node)) && i < tot) {
                 ans[cnt++] = i;
             }
@@ -343,12 +474,12 @@ public class ComponentGraphGenerator {
 
     private int[] spectralCluster() {
 
-        moduleGraph.sortNode();
-        List<ModuleNode> aloneNode = moduleGraph.getAloneNode();
+        componentGraph.sortNode();
+        List<ComponentNode> aloneNode = componentGraph.getAloneNode();
         // 构建图的节点、边和边权重信息
-        List<ModuleNode> nodes = moduleGraph.getNodes();
+        List<ComponentNode> nodes = componentGraph.getNodes();
         //非孤立的点个数
-        int n = moduleGraph.getNodes().size() - aloneNode.size();
+        int n = componentGraph.getNodes().size() - aloneNode.size();
 
         // 根据边的权值构建图的相似度矩阵
         double[][] similarityMatrix = buildSimilarityMatrix(n, nodes);
@@ -372,37 +503,37 @@ public class ComponentGraphGenerator {
 
 //    public static void main(String[] args) {
 //        //测试数据生成
-//        createModuleNodes();
-//        List<ModuleNode> nodes = moduleGraph.getNodes();
+//        createComponentNodes();
+//        List<ComponentNode> nodes = componentGraph.getNodes();
 //        int[] labels = getInstance().spectralCluster();
 //
 //        // 输出聚类结果
 //        for (int i = 0; i < nodes.size(); i++) {
 //            if (i < labels.length) {
-//                ModuleNode node = nodes.get(i);
+//                ComponentNode node = nodes.get(i);
 //                System.out.println(node.getNodeName() + " belongs to cluster " + labels[i]);
 //            } else {
-//                ModuleNode node = nodes.get(i);
+//                ComponentNode node = nodes.get(i);
 //                System.out.println(node.getNodeName() + " is alone");
 //            }
 //        }
 //    }
 
 
-    public List<ModuleNode> createModuleNodes() {
-        List<ModuleNode> ans = new ArrayList<ModuleNode>();
-        List<ModuleEdge> ansE = new ArrayList<ModuleEdge>();
+    public List<ComponentNode> createComponentNodes() {
+        List<ComponentNode> ans = new ArrayList<ComponentNode>();
+        List<ComponentEdge> ansE = new ArrayList<ComponentEdge>();
 
         // 创建顶点
-        ModuleNode node1 = new ModuleNode("node1");
-        ModuleNode node2 = new ModuleNode("node2");
-        ModuleNode node3 = new ModuleNode("node3");
-        ModuleNode node4 = new ModuleNode("node4");
-        ModuleNode node5 = new ModuleNode("node5");
-        ModuleNode node6 = new ModuleNode("node6");
-//        ModuleNode node7 = new ModuleNode("node7");
-//        ModuleNode node8 = new ModuleNode("node8");
-//        ModuleNode node9 = new ModuleNode("node9");
+        ComponentNode node1 = new ComponentNode("node1");
+        ComponentNode node2 = new ComponentNode("node2");
+        ComponentNode node3 = new ComponentNode("node3");
+        ComponentNode node4 = new ComponentNode("node4");
+        ComponentNode node5 = new ComponentNode("node5");
+        ComponentNode node6 = new ComponentNode("node6");
+//        ComponentNode node7 = new ComponentNode("node7");
+//        ComponentNode node8 = new ComponentNode("node8");
+//        ComponentNode node9 = new ComponentNode("node9");
         ans.add(node1);
         ans.add(node2);
         ans.add(node3);
@@ -415,18 +546,18 @@ public class ComponentGraphGenerator {
 
 
 // 创建边
-        ModuleEdge edge1 = new ModuleEdge(1.0, node1, node2);
-        ModuleEdge edge2 = new ModuleEdge(1.0, node2, node3);
-        ModuleEdge edge3 = new ModuleEdge(1.0, node3, node1);
-        ModuleEdge edge4 = new ModuleEdge(1.0, node1, node4);
-        ModuleEdge edge5 = new ModuleEdge(1.0, node4, node5);
-        ModuleEdge edge6 = new ModuleEdge(1.0, node5, node6);
-        ModuleEdge edge7 = new ModuleEdge(1.0, node6, node4);
-//        ModuleEdge edge8 = new ModuleEdge(1.0, node4, node7);
-//        ModuleEdge edge9 = new ModuleEdge(1.0, node7, node8);
-//        ModuleEdge edge10 = new ModuleEdge(1.0, node8, node9);
-//        ModuleEdge edge11 = new ModuleEdge(1.0, node9, node7);
-//        ModuleEdge edge12 = new ModuleEdge(1.0, node7, node1);
+        ComponentEdge edge1 = new ComponentEdge(1.0, node1, node2);
+        ComponentEdge edge2 = new ComponentEdge(1.0, node2, node3);
+        ComponentEdge edge3 = new ComponentEdge(1.0, node3, node1);
+        ComponentEdge edge4 = new ComponentEdge(1.0, node1, node4);
+        ComponentEdge edge5 = new ComponentEdge(1.0, node4, node5);
+        ComponentEdge edge6 = new ComponentEdge(1.0, node5, node6);
+        ComponentEdge edge7 = new ComponentEdge(1.0, node6, node4);
+//        ComponentEdge edge8 = new ComponentEdge(1.0, node4, node7);
+//        ComponentEdge edge9 = new ComponentEdge(1.0, node7, node8);
+//        ComponentEdge edge10 = new ComponentEdge(1.0, node8, node9);
+//        ComponentEdge edge11 = new ComponentEdge(1.0, node9, node7);
+//        ComponentEdge edge12 = new ComponentEdge(1.0, node7, node1);
 
         ansE.add(edge1);
         ansE.add(edge2);
@@ -479,8 +610,8 @@ public class ComponentGraphGenerator {
 //        node7.addOutEdge(edge12);
 //        node1.addInEdge(edge12);
 
-        moduleGraph.setNodes(ans);
-        moduleGraph.setEdges(ansE);
+        componentGraph.setNodes(ans);
+        componentGraph.setEdges(ansE);
         return ans;
     }
 
