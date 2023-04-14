@@ -1,0 +1,8 @@
+digraph G {
+srcMainJavaRecoveryToolModularityGraph0;
+srcMainJavaRecoveryToolComponentization0;
+srcMainJavaRecoveryToolExtractorGraph0;
+srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 4.23];
+srcMainJavaRecoveryToolModularityGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.70];
+srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.48];
+}
