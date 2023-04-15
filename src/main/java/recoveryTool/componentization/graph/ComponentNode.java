@@ -26,7 +26,7 @@ public class ComponentNode {
         this.outComponentEdges = new ArrayList<ComponentEdge>();
     }
 
-    public double getWeight() {
+    public double getValueWeight() {
         if (this.weight != -1) {
             return this.weight;
         }
@@ -37,6 +37,13 @@ public class ComponentNode {
         for (ComponentEdge edge : this.getInComponentEdges()) {
             weight += edge.getWeight();
         }
+        return this.weight;
+    }
+    public double getInOutWeight() {
+        if (this.weight != -1) {
+            return this.weight;
+        }
+        weight = this.getOutComponentEdges().size()+this.getInComponentEdges().size();
         return this.weight;
     }
 

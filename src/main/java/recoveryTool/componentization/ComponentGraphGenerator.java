@@ -49,23 +49,23 @@ public class ComponentGraphGenerator {
 
         preprocess();
 
-//        Map<Integer, List<ComponentNode>> clusters = new HashMap<>();
-//        int[] labels = spectralCluster();
-//        for (int i = 0; i < labels.length; i++) {
-//            if (!clusters.containsKey(labels[i])) {
-//                clusters.put(labels[i], new ArrayList<ComponentNode>());
-//            }
-//            clusters.get(labels[i]).add(componentGraph.getNodes().get(i));
-//        }
-//        for (List<ComponentNode> list : clusters.values()) {
-//            ComponentNode mergedComponentNode = list.get(0);
-//            for (int i = 1; i < list.size(); i++) {
-//                ComponentNode   componentNode = list.get(i);
-//                mergedComponentNode = componentGraph.mergeNodes(mergedComponentNode, componentNode, null);
-//            }
-//        }
-//
-//        componentGraph.mergeEdges();
+        Map<Integer, List<ComponentNode>> clusters = new HashMap<>();
+        int[] labels = spectralCluster();
+        for (int i = 0; i < labels.length; i++) {
+            if (!clusters.containsKey(labels[i])) {
+                clusters.put(labels[i], new ArrayList<ComponentNode>());
+            }
+            clusters.get(labels[i]).add(componentGraph.getNodes().get(i));
+        }
+        for (List<ComponentNode> list : clusters.values()) {
+            ComponentNode mergedComponentNode = list.get(0);
+            for (int i = 1; i < list.size(); i++) {
+                ComponentNode   componentNode = list.get(i);
+                mergedComponentNode = componentGraph.mergeNodes(mergedComponentNode, componentNode, null);
+            }
+        }
+
+        componentGraph.mergeEdges();
     }
 
     private void preprocess() {
@@ -156,6 +156,12 @@ public class ComponentGraphGenerator {
                         firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
                     }
                 }
+            } else {
+                ComponentNode firstNodeInCircle = circleNodes.get(0);
+                // 将环中其余节点都合并至第一个节点中
+                for (i = 1; i < circleNodes.size(); i++) {
+                    firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
+                }
             }
         }
         componentGraph.mergeEdges();
@@ -183,6 +189,12 @@ public class ComponentGraphGenerator {
                     if (i != firstId) {
                         firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
                     }
+                }
+            }else {
+                ComponentNode firstNodeInCircle = circleNodes.get(0);
+                // 将环中其余节点都合并至第一个节点中
+                for (i = 1; i < circleNodes.size(); i++) {
+                    firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
                 }
             }
 
@@ -459,7 +471,7 @@ public class ComponentGraphGenerator {
 
     private int[] chooseKNode(List<ComponentNode> aloneNode) {
         int tot = componentGraph.getNodes().size() - aloneNode.size();
-        tot = (int) Math.ceil((double) tot / 2);
+        tot = (int) Math.ceil((double) tot / 3);
         int[] ans = new int[tot];
         int cnt = 0;
         for (int i = 0; i < componentGraph.getNodes().size(); i++) {

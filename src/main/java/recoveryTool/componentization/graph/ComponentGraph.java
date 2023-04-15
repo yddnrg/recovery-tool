@@ -118,9 +118,16 @@ public class ComponentGraph {
 
     public List<ComponentNode> getDomainNodes() {
         this.sortNode();
-        int len = (int) Math.ceil(((double) this.nodes.size()) / 3);
+        double tot = 0, avg = 0;
+        for (ComponentNode node : this.nodes) {
+            tot += node.getInOutWeight();
+        }
+        avg = tot / this.nodes.size();
+        int end = 0;
+        for (end = 0; this.nodes.get(end).getInOutWeight() > avg * 2; end++) ;
 
-        return new ArrayList(this.nodes.subList(0, len));
+
+        return new ArrayList(this.nodes.subList(0, end));
     }
 
     public void sortNode() {
@@ -129,7 +136,7 @@ public class ComponentGraph {
             @Override
             public int compare(Object o1, Object o2) {
                 ComponentNode node1 = (ComponentNode) o1, node2 = (ComponentNode) o2;
-                BigDecimal edgeNum1 = new BigDecimal(node1.getWeight()), edgeNum2 = new BigDecimal(node2.getWeight());
+                BigDecimal edgeNum1 = new BigDecimal(node1.getInOutWeight()), edgeNum2 = new BigDecimal(node2.getInOutWeight());
 
                 if (edgeNum1.compareTo(edgeNum2) == 0) {
                     if (node1.getValidLine() == node2.getValidLine()) {
@@ -203,8 +210,13 @@ public class ComponentGraph {
         outEdges.removeAll(Collections.singleton(null));
 
         if (domainNodes != null) {
-            domainNodes.remove(node1);
-            domainNodes.add(mergedNode);
+            if (domainNodes.contains(node2)) {
+                domainNodes.remove(node2);
+                domainNodes.add(mergedNode);
+            } else if (domainNodes.contains(node1)) {
+                domainNodes.remove(node1);
+                domainNodes.add(mergedNode);
+            }
         }
         this.nodes.remove(node1);
         this.nodes.remove(node2);
@@ -342,7 +354,6 @@ public class ComponentGraph {
                             }
 
                             if (path != null) {
-                                path.add(node);
                                 return path;
                             }
 
@@ -453,7 +464,6 @@ public class ComponentGraph {
                                 visited.clear();
                                 if (!commonNodes.isEmpty()) {
                                     List<ComponentNode> circle = new ArrayList<>();
-                                    circle.add(node);
                                     for (ComponentNode commonNode : commonNodes) {
                                         for (List<ComponentNode> path : paths.get(commonNode)) {
                                             for (ComponentNode pathNode : path) {

@@ -41,9 +41,6 @@ public class FileGraphGenerator {
         Map<String, FileNode> nodeMap = new HashMap<String, FileNode>();
 
         for (File file : fileList) {
-            if (file.getName().equals("Main.java")) {
-                continue;
-            }
             FileNode fileNode = new FileNode(file, folderPath);
             fileNode.setValidLine(countValidLines(file));
             nodeMap.put(file.getAbsolutePath(), fileNode);

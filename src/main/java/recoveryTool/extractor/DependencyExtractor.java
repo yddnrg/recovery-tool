@@ -90,7 +90,7 @@ public class DependencyExtractor {
         nodeMap = fileGraphGenerator.getFileGraph().getNodes();
         for (File fileA : fileGraphGenerator.getFileList()) {
             for (File fileB : fileGraphGenerator.getFileList()) {
-                if (fileA == fileB || fileB.getName().equals("Main.java") || fileA.getName().equals("Main.java")) {
+                if (fileA == fileB) {
                     continue;
                 }
                 CompilationUnit compilationUnitA = generateAST(fileA);

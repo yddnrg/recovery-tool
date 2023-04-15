@@ -1,16 +1,23 @@
 digraph G {
 srcMainJavaRecoveryToolExtractor0;
 srcMainJavaRecoveryToolComponentizationGraph0;
+srcMainJavaRecoveryTool0;
 srcMainJavaRecoveryToolModularityGraph0;
 srcMainJavaRecoveryToolComponentization0;
 srcMainJavaRecoveryToolExtractorGraph0;
 srcMainJavaRecoveryToolModularity0;
-srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolComponentizationGraph0 [label = 4.51];
-srcMainJavaRecoveryToolComponentizationGraph0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.40];
+srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolExtractor0 [label = 0.22];
+srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolComponentizationGraph0 [label = 4.47];
+srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolComponentizationGraph0 [label = 0.18];
 srcMainJavaRecoveryToolComponentization0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.28];
 srcMainJavaRecoveryToolModularity0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 1.15];
-srcMainJavaRecoveryToolComponentizationGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.24];
-srcMainJavaRecoveryToolModularityGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.71];
+srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.18];
+srcMainJavaRecoveryToolComponentizationGraph0 -> srcMainJavaRecoveryToolModularityGraph0 [label = 0.39];
+srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolComponentization0 [label = 0.22];
 srcMainJavaRecoveryToolExtractor0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 1.87];
 srcMainJavaRecoveryToolModularity0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.34];
+srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.18];
+srcMainJavaRecoveryToolComponentizationGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.24];
+srcMainJavaRecoveryToolModularityGraph0 -> srcMainJavaRecoveryToolExtractorGraph0 [label = 0.71];
+srcMainJavaRecoveryTool0 -> srcMainJavaRecoveryToolModularity0 [label = 0.22];
 }
