@@ -25,10 +25,6 @@ public class FileGraph {
     private List<FileEdge> edges;
     private String rootPath;
 
-    public String getRootPath() {
-        return rootPath;
-    }
-
     public void setRootPath(String rootPath) {
         this.rootPath = rootPath;
     }
@@ -56,14 +52,14 @@ public class FileGraph {
         // 添加节点信息
         for (FileNode fileNode : this.nodes.values()) {
             String name = toCamelCase(fileNode.getNodeName());
-            dotString += name.substring(0, name.lastIndexOf('.')) + ";\n";
+            dotString += name + ";\n";
         }
 
         // 添加边信息
         for (FileEdge fileEdge : this.edges) {
             String fromName = toCamelCase(fileEdge.getFromFileNode().getNodeName());
             String toName = toCamelCase(fileEdge.getToFileNode().getNodeName());
-            dotString += fromName.substring(0, fromName.lastIndexOf('.')) + " -> " + toName.substring(0, toName.lastIndexOf('.')) + " " + "[" + "label = " + String.format("%.2f", fileEdge.getWeight()) + "]" + ";\n";
+            dotString += fromName + " -> " + toName + " " + "[" + "label = " + String.format("%.2f", fileEdge.getWeight()) + "]" + ";\n";
         }
 
         dotString += "}";
@@ -97,6 +93,8 @@ public class FileGraph {
             } else if (capitalizeNext) {
                 sb.append(Character.toUpperCase(c));
                 capitalizeNext = false;
+            } else if (c == '.') {
+                break;
             } else {
                 sb.append(c);
             }

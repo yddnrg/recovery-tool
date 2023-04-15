@@ -22,14 +22,6 @@ public class ModuleEdge {
         this.weight = weight;
     }
 
-    public void setWeight(double weight) {
-        this.weight = weight;
-    }
-
-    public void setType(Map<DependencyType, Integer> type) {
-        this.type = type;
-    }
-
     public ModuleNode getFromModuleNode() {
         return fromModuleNode;
     }
@@ -98,8 +90,6 @@ public class ModuleEdge {
             }
         }
         return mix / tot;
-
-
     }
 }
 

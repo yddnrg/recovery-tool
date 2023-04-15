@@ -13,13 +13,15 @@ public class FileNode {
     private String absolutePath;//文件的绝对路径
     private String parentPath;//项目的父目录
 
+    public File getFile() {
+        return file;
+    }
+
+    private File file;
+
 
     private String relativePath;//相对于根目录的路径
     private int validLine;
-
-
-    public FileNode() {
-    }
 
     public FileNode(File file, String folderPath) {
         int rootListSize = new ArrayList<String>(Arrays.asList(folderPath.split("\\\\"))).size();
@@ -28,11 +30,13 @@ public class FileNode {
         List<String> list = new ArrayList<String>(Arrays.asList(parentPath.split("\\\\")));
         this.path = list.subList(rootListSize, list.size());
         this.relativePath = file.getAbsolutePath().substring(folderPath.length() + 1);
+        relativePath = relativePath.substring(0, relativePath.lastIndexOf('\\'));
         this.nodeName = file.getName();
         this.inFileEdges = new ArrayList<FileEdge>();
         this.outFileEdges = new ArrayList<FileEdge>();
         this.validLine = 0;
         this.absolutePath = file.getAbsolutePath();
+        this.file = file;
     }
 
     public void setInFileEdges(List<FileEdge> inFileEdges) {

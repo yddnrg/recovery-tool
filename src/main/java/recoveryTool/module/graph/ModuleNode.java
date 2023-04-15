@@ -69,20 +69,8 @@ public class ModuleNode {
         return path;
     }
 
-    public String getFullPath() {
-        return fullPath;
-    }
-
     public void setNodeName(String nodeName) {
         this.nodeName = nodeName;
-    }
-
-    public void setInFileEdges(List<ModuleEdge> inFileEdges) {
-        this.inModuleEdges = inFileEdges;
-    }
-
-    public void setOutModuleEdges(List<ModuleEdge> outModuleEdges) {
-        this.outModuleEdges = outModuleEdges;
     }
 
     public void setIncludedFiles(List<FileNode> includedFiles) {
@@ -97,10 +85,5 @@ public class ModuleNode {
         this.fullPath = fullPath;
     }
 
-
-
-    public void setInModuleEdges(List<ModuleEdge> inModuleEdges) {
-        this.inModuleEdges = inModuleEdges;
-    }
 }
 

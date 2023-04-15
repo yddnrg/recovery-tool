@@ -1,16 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <system name="recoveryTool">
-  <component name="src\main\java\recoveryTool0andsrc\main\java\recoveryTool\component\graph0andsrc\main\java\recoveryTool\component0">
-    <module name="src\main\java\recoveryTool0">
-      <file name="Main.java" />
-      <relation from="src\main\java\recoveryTool0" to="src\main\java\recoveryTool\component\graph0" />
-      <relation from="src\main\java\recoveryTool0" to="src\main\java\recoveryTool\extractor0" />
-      <relation from="src\main\java\recoveryTool0" to="src\main\java\recoveryTool\module\graph0" />
-      <relation from="src\main\java\recoveryTool0" to="src\main\java\recoveryTool\component0" />
-      <relation from="src\main\java\recoveryTool0" to="src\main\java\recoveryTool\module0" />
-      <relation from="src\main\java\recoveryTool0" to="src\main\java\recoveryTool\extractor\graph0" />
+  <component name="src\main\java\recoveryTool\extractor">
+    <module name="FileGraph.java">
+      <file name="FileEdge.java">
+        <header name="ComponentGraph.java" />
+        <header name="FileGraph.java" />
+        <header name="FileNode.java" />
+        <header name="DependencyExtractor.java" />
+        <header name="ModuleGraphGenerator.java" />
+      </file>
+      <file name="DependencyType.java">
+        <header name="ComponentEdge.java" />
+        <header name="FileEdge.java" />
+        <header name="ModuleEdge.java" />
+      </file>
+      <file name="FileNode.java">
+        <header name="ComponentGraph.java" />
+        <header name="ComponentNode.java" />
+        <header name="ComponentGraphGenerator.java" />
+        <header name="FileEdge.java" />
+        <header name="FileGraph.java" />
+        <header name="DependencyExtractor.java" />
+        <header name="FileGraphGenerator.java" />
+        <header name="ModuleGraph.java" />
+        <header name="ModuleNode.java" />
+        <header name="ModuleGraphGenerator.java" />
+      </file>
+      <file name="FileGraph.java">
+        <header name="FileGraphGenerator.java" />
+        <header name="ModuleGraphGenerator.java" />
+        <header name="Main.java" />
+      </file>
     </module>
-    <module name="src\main\java\recoveryTool\component\graph0">
+    <module name="DependencyExtractor.java">
+      <file name="FileGraphGenerator.java">
+        <header name="DependencyExtractor.java" />
+        <header name="Main.java" />
+      </file>
+      <file name="DependencyExtractor.java" />
+      <relation from="DependencyExtractor.java" to="FileGraph.java" />
+    </module>
+  </component>
+  <component name="src\main\java\recoveryTool\component">
+    <module name="Main.java">
+      <file name="Main.java" />
+      <relation from="Main.java" to="ComponentGraph.java" />
+      <relation from="Main.java" to="DependencyExtractor.java" />
+      <relation from="Main.java" to="ModuleGraph.java" />
+      <relation from="Main.java" to="ComponentGraphGenerator.java" />
+      <relation from="Main.java" to="ModuleGraphGenerator.java" />
+      <relation from="Main.java" to="FileGraph.java" />
+    </module>
+    <module name="ComponentGraph.java">
       <file name="ComponentEdge.java">
         <header name="ComponentGraph.java" />
         <header name="ComponentNode.java" />
@@ -25,21 +66,22 @@
         <header name="ComponentGraphGenerator.java" />
         <header name="Main.java" />
       </file>
-      <relation from="src\main\java\recoveryTool\component\graph0" to="src\main\java\recoveryTool\module\graph0" />
-      <relation from="src\main\java\recoveryTool\component\graph0" to="src\main\java\recoveryTool\extractor\graph0" />
+      <relation from="ComponentGraph.java" to="ModuleGraph.java" />
+      <relation from="ComponentGraph.java" to="FileGraph.java" />
     </module>
-    <module name="src\main\java\recoveryTool\component0">
+    <module name="ComponentGraphGenerator.java">
       <file name="ComponentGraphGenerator.java">
         <header name="Main.java" />
       </file>
-      <relation from="src\main\java\recoveryTool\component0" to="src\main\java\recoveryTool\component\graph0" />
-      <relation from="src\main\java\recoveryTool\component0" to="src\main\java\recoveryTool\module\graph0" />
+      <relation from="ComponentGraphGenerator.java" to="ComponentGraph.java" />
+      <relation from="ComponentGraphGenerator.java" to="ModuleGraph.java" />
+      <relation from="ComponentGraphGenerator.java" to="FileGraph.java" />
     </module>
-    <relation from="src\main\java\recoveryTool0andsrc\main\java\recoveryTool\component\graph0andsrc\main\java\recoveryTool\component0" to="src\main\java\recoveryTool\extractor\graph0andsrc\main\java\recoveryTool\extractor0" />
-    <relation from="src\main\java\recoveryTool0andsrc\main\java\recoveryTool\component\graph0andsrc\main\java\recoveryTool\component0" to="src\main\java\recoveryTool\module\graph0andsrc\main\java\recoveryTool\module0" />
+    <relation from="src\main\java\recoveryTool\component" to="src\main\java\recoveryTool\extractor" />
+    <relation from="src\main\java\recoveryTool\component" to="src\main\java\recoveryTool\module" />
   </component>
-  <component name="src\main\java\recoveryTool\module\graph0andsrc\main\java\recoveryTool\module0">
-    <module name="src\main\java\recoveryTool\module\graph0">
+  <component name="src\main\java\recoveryTool\module">
+    <module name="ModuleGraph.java">
       <file name="ModuleEdge.java">
         <header name="ComponentGraph.java" />
         <header name="ComponentGraphGenerator.java" />
@@ -60,54 +102,15 @@
         <header name="ModuleGraphGenerator.java" />
         <header name="Main.java" />
       </file>
-      <relation from="src\main\java\recoveryTool\module\graph0" to="src\main\java\recoveryTool\extractor\graph0" />
+      <relation from="ModuleGraph.java" to="FileGraph.java" />
     </module>
-    <module name="src\main\java\recoveryTool\module0">
+    <module name="ModuleGraphGenerator.java">
       <file name="ModuleGraphGenerator.java">
         <header name="Main.java" />
       </file>
-      <relation from="src\main\java\recoveryTool\module0" to="src\main\java\recoveryTool\module\graph0" />
-      <relation from="src\main\java\recoveryTool\module0" to="src\main\java\recoveryTool\extractor\graph0" />
+      <relation from="ModuleGraphGenerator.java" to="ModuleGraph.java" />
+      <relation from="ModuleGraphGenerator.java" to="FileGraph.java" />
     </module>
-    <relation from="src\main\java\recoveryTool\module\graph0andsrc\main\java\recoveryTool\module0" to="src\main\java\recoveryTool\extractor\graph0andsrc\main\java\recoveryTool\extractor0" />
-  </component>
-  <component name="src\main\java\recoveryTool\extractor\graph0andsrc\main\java\recoveryTool\extractor0">
-    <module name="src\main\java\recoveryTool\extractor\graph0">
-      <file name="FileEdge.java">
-        <header name="ComponentGraph.java" />
-        <header name="FileGraph.java" />
-        <header name="FileNode.java" />
-        <header name="DependencyExtractor.java" />
-        <header name="ModuleGraphGenerator.java" />
-      </file>
-      <file name="DependencyType.java">
-        <header name="ComponentEdge.java" />
-        <header name="FileEdge.java" />
-        <header name="ModuleEdge.java" />
-      </file>
-      <file name="FileNode.java">
-        <header name="ComponentGraph.java" />
-        <header name="FileEdge.java" />
-        <header name="FileGraph.java" />
-        <header name="DependencyExtractor.java" />
-        <header name="FileGraphGenerator.java" />
-        <header name="ModuleGraph.java" />
-        <header name="ModuleNode.java" />
-        <header name="ModuleGraphGenerator.java" />
-      </file>
-      <file name="FileGraph.java">
-        <header name="FileGraphGenerator.java" />
-        <header name="ModuleGraphGenerator.java" />
-        <header name="Main.java" />
-      </file>
-    </module>
-    <module name="src\main\java\recoveryTool\extractor0">
-      <file name="FileGraphGenerator.java">
-        <header name="DependencyExtractor.java" />
-        <header name="Main.java" />
-      </file>
-      <file name="DependencyExtractor.java" />
-      <relation from="src\main\java\recoveryTool\extractor0" to="src\main\java\recoveryTool\extractor\graph0" />
-    </module>
+    <relation from="src\main\java\recoveryTool\module" to="src\main\java\recoveryTool\extractor" />
   </component>
 </system>

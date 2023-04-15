@@ -66,6 +66,8 @@ public class ComponentGraph {
     }
 
 
+
+
     public File generateDot() {
         // 生成dot语言格式的字符串
         String dotString = "digraph G {\n";
@@ -116,6 +118,8 @@ public class ComponentGraph {
                 capitalizeNext = false;
             } else if (c == ':') {
                 continue;
+            } else if (c == '.') {
+                break;
             } else {
                 sb.append(c);
             }
@@ -144,7 +148,7 @@ public class ComponentGraph {
             @Override
             public int compare(Object o1, Object o2) {
                 ComponentNode node1 = (ComponentNode) o1, node2 = (ComponentNode) o2;
-                BigDecimal edgeNum1 = new BigDecimal(node1.getInOutWeight()), edgeNum2 = new BigDecimal(node2.getInOutWeight());
+                BigDecimal edgeNum1 = BigDecimal.valueOf(node1.getInOutWeight()), edgeNum2 = BigDecimal.valueOf(node2.getInOutWeight());
 
                 if (edgeNum1.compareTo(edgeNum2) == 0) {
                     if (node1.getValidLine() == node2.getValidLine()) {
@@ -161,7 +165,9 @@ public class ComponentGraph {
     public ComponentNode mergeNodes(ComponentNode node1, ComponentNode node2, List<ComponentNode> domainNodes) {
         // 创建一个新的 ComponentNode 对象来表示合并后的节点
         ComponentNode mergedNode = new ComponentNode();
-        mergedNode.setNodeName(node1.getNodeName() + "and" + node2.getNodeName());
+
+        mergedNode.setNodeName(node1.getNodeName());
+
         mergedNode.setPath(getCommonPath(node1, node2));
 
         // 合并两个节点的入边和出边列表
@@ -178,11 +184,16 @@ public class ComponentGraph {
         mergedNode.setValidLine(node1.getValidLine() + node2.getValidLine());
 
         mergedNode.setIncludedModules(new ArrayList<ModuleNode>());
-        mergedNode.getIncludedModules().addAll(node1.getIncludedModules());
-        mergedNode.getIncludedModules().addAll(node2.getIncludedModules());
+        mergedNode.getIncludedModules().
+
+                addAll(node1.getIncludedModules());
+        mergedNode.getIncludedModules().
+
+                addAll(node2.getIncludedModules());
 
         // 更新与合并节点相连的边的起点和终点
-        for (int i = 0; i < inEdges.size(); i++) {
+        for (
+                int i = 0; i < inEdges.size(); i++) {
             ComponentEdge edge = inEdges.get(i);
             if ((edge.getFromComponentNode() == node1 && edge.getToComponentNode() == node2) || (edge.getFromComponentNode() == node2 && edge.getToComponentNode() == node1)) {
                 this.edges.remove(edge);
@@ -198,7 +209,8 @@ public class ComponentGraph {
             edge.setToComponentNode(mergedNode);
 
         }
-        for (int i = 0; i < outEdges.size(); i++) {
+        for (
+                int i = 0; i < outEdges.size(); i++) {
             ComponentEdge edge = outEdges.get(i);
             if ((edge.getFromComponentNode() == node1 && edge.getToComponentNode() == node2) || (edge.getFromComponentNode() == node2 && edge.getToComponentNode() == node1)) {
                 this.edges.remove(edge);

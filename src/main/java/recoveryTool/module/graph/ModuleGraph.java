@@ -30,20 +30,12 @@ public class ModuleGraph {
     private List<ModuleEdge> edges;
 
 
-    public void setNodes(List<ModuleNode> nodes) {
-        this.nodes = nodes;
-    }
-
     public List<ModuleNode> getNodes() {
         return nodes;
     }
 
     public List<ModuleEdge> getEdges() {
         return edges;
-    }
-
-    public void setEdges(List<ModuleEdge> fileEdges) {
-        this.edges = fileEdges;
     }
 
     public ModuleNode getModuleNodeByFileNode(FileNode targetNode) {
@@ -108,6 +100,8 @@ public class ModuleGraph {
                 capitalizeNext = false;
             } else if (c == ':') {
                 continue;
+            } else if (c == '.') {
+                break;
             } else {
                 sb.append(c);
             }

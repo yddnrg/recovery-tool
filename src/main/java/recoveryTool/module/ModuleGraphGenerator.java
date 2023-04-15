@@ -42,11 +42,23 @@ public class ModuleGraphGenerator {
         for (ModuleNode moduleNode : moduleNodeTemp) {
             divideModuleNode(moduleNode);
         }
-        //为每个模块构建新边
+        //为每个模块构建新边并设置名字
         for (ModuleNode moduleNode : moduleGraph.getNodes()) {
             getModuleEdge(moduleNode);
+            setDefaultName(moduleNode);
         }
 
+    }
+
+    private void setDefaultName(ModuleNode moduleNode) {
+        FileNode maxLineNode = moduleNode.getIncludedFiles().get(0);
+        for (int i = 1; i < moduleNode.getIncludedFiles().size(); i++) {
+            FileNode FileNode = moduleNode.getIncludedFiles().get(i);
+            if (moduleNode.getValidLine() > maxLineNode.getValidLine()) {
+                maxLineNode = FileNode;
+            }
+        }
+        moduleNode.setNodeName(maxLineNode.getNodeName());
     }
 
     private Map<String, List<FileNode>> clusterByPath() {
@@ -70,7 +82,7 @@ public class ModuleGraphGenerator {
         moduleNode.setIncludedFiles(fileNodeList);
         moduleNode.setPath(fileNodeList.get(0).getPath());
         String relativePath = fileNodeList.get(0).getRelativePath();
-        moduleNode.setNodeName(relativePath.substring(0, relativePath.lastIndexOf('\\')));
+        moduleNode.setNodeName(relativePath);
         for (FileNode fileNode : fileNodeList) {
             int lines = moduleNode.getValidLine() + fileNode.getValidLine();
             moduleNode.setValidLine(lines);
@@ -159,8 +171,6 @@ public class ModuleGraphGenerator {
             moduleGraph.getNodes().add(newModuleNode);
         }
     }
-
-
 
 
     private List<List<FileNode>> getConnectedNodes(List<FileNode> includedFiles) {

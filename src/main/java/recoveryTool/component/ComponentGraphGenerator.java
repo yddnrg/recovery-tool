@@ -11,10 +11,12 @@ import recoveryTool.component.graph.ComponentEdge;
 import recoveryTool.component.graph.ComponentGraph;
 import recoveryTool.component.graph.ComponentNode;
 import recoveryTool.extractor.graph.DependencyType;
+import recoveryTool.extractor.graph.FileNode;
 import recoveryTool.module.graph.ModuleEdge;
 import recoveryTool.module.graph.ModuleGraph;
 import recoveryTool.module.graph.ModuleNode;
 
+import java.io.File;
 import java.util.*;
 
 
@@ -60,12 +62,19 @@ public class ComponentGraphGenerator {
         for (List<ComponentNode> list : clusters.values()) {
             ComponentNode mergedComponentNode = list.get(0);
             for (int i = 1; i < list.size(); i++) {
-                ComponentNode   componentNode = list.get(i);
+                ComponentNode componentNode = list.get(i);
                 mergedComponentNode = componentGraph.mergeNodes(mergedComponentNode, componentNode, null);
             }
         }
-
         componentGraph.mergeEdges();
+
+        for (ComponentNode componentNode : componentGraph.getNodes()) {
+            setDefaultName(componentNode);
+        }
+        for (ComponentNode componentNode : componentGraph.getNodes()) {
+            renameNode(componentNode);
+        }
+
     }
 
     private void preprocess() {
@@ -75,6 +84,103 @@ public class ComponentGraphGenerator {
         mergeCloseCircle(domainList);
         mergeOpenCircle(domainList);
         mergeTransitiveCircle(domainList);
+    }
+
+    public void renameNode(ComponentNode node) {
+        Map<String, Integer> dirMap = new HashMap<>();
+        List<FileNode> files = node.getIncludedFiles();
+        Set<FileNode> visited = new HashSet<>();
+        double totValidLine = (double) node.getValidLine();
+        for (int i = 0; i < files.size(); i++) {
+            FileNode fileNode1 = files.get(i);
+            if (!visited.contains(fileNode1)) {
+                visited.add(fileNode1);
+                String dir = fileNode1.getRelativePath();
+                int validLine = fileNode1.getValidLine();
+                if (dirMap.containsKey(dir)) {
+                    validLine += dirMap.get(dir);
+                }
+                for (int j = i + 1; j < files.size(); j++) {
+                    if (isSameDir(fileNode1, files.get(j))) {
+                        visited.add(files.get(j));
+                        validLine += files.get(j).getValidLine();
+                    }
+                }
+                dirMap.put(dir, validLine);
+            }
+        }
+
+        List<Map.Entry<String, Integer>> dirList = new ArrayList<>(dirMap.entrySet());
+        dirList.sort((a, b) -> b.getValue() - a.getValue());
+        if (dirList.size() == 1 || (((double) dirList.get(0).getValue()) / totValidLine) > 0.7) {
+            node.setNodeName(dirList.get(0).getKey());
+            return;
+        } else {
+            Map<String, Integer> fatherDirMap = new HashMap<>();
+            for (Map.Entry<String, Integer> entry : dirList) {
+                String dir = entry.getKey();
+                if (fatherDirMap.containsKey(dir)) {
+                    int tmp = fatherDirMap.get(dir);
+                    fatherDirMap.put(dir, tmp + dirMap.get(dir));
+                } else if (isAncestor(dir, dirMap)) {
+                    fatherDirMap.put(dir, dirMap.get(dir));
+                } else {
+                    String fatherDir = getFather(dir);
+                    if (fatherDir != null) {
+                        if (fatherDirMap.containsKey(fatherDir)) {
+                            int tmp = fatherDirMap.get(fatherDir);
+                            fatherDirMap.put(fatherDir, tmp + dirMap.get(dir));
+                        } else {
+                            fatherDirMap.put(fatherDir, dirMap.get(dir));
+                        }
+                    } else {
+                        fatherDirMap.put(dir, dirMap.get(dir));
+                    }
+                }
+            }
+            List<Map.Entry<String, Integer>> fatherDirList = new ArrayList<>(fatherDirMap.entrySet());
+            fatherDirList.sort((a, b) -> b.getValue() - a.getValue());
+            if (fatherDirList.size() == 1 || (((double) fatherDirList.get(0).getValue()) / totValidLine) > 0.7) {
+                node.setNodeName(fatherDirList.get(0).getKey());
+                return;
+            }
+        }
+    }
+
+    private boolean isAncestor(String dir, Map<String, Integer> dirMap) {
+        for (String otherDir : dirMap.keySet()) {
+            if (dir.equals(otherDir)) {
+                continue;
+            }
+            if (otherDir.contains(dir)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isSameDir(FileNode file1, FileNode file2) {
+        return file1.getFile().getParent().equals(file2.getFile().getParent());
+    }
+
+    private String getFather(String dir) {
+        // 实现查找多个目录的共同父目录的逻辑
+        int end = dir.lastIndexOf("\\");
+        if (end == -1) {
+            return null;
+        }
+        return dir.substring(0, end);
+    }
+
+    private void setDefaultName(ComponentNode componentNode) {
+        ModuleNode maxLineNode = componentNode.getIncludedModules().get(0);
+        for (int i = 1; i < componentNode.getIncludedModules().size(); i++) {
+            ModuleNode moduleNode = componentNode.getIncludedModules().get(i);
+            if (moduleNode.getValidLine() > maxLineNode.getValidLine()) {
+                maxLineNode = moduleNode;
+            }
+        }
+        componentNode.setNodeName(maxLineNode.getNodeName());
     }
 
     public void mergeCouplesNode(List<ComponentNode> domainNodes) {
@@ -190,7 +296,7 @@ public class ComponentGraphGenerator {
                         firstNodeInCircle = componentGraph.mergeNodes(firstNodeInCircle, circleNodes.get(i), domainNodes);
                     }
                 }
-            }else {
+            } else {
                 ComponentNode firstNodeInCircle = circleNodes.get(0);
                 // 将环中其余节点都合并至第一个节点中
                 for (i = 1; i < circleNodes.size(); i++) {

@@ -1,6 +1,9 @@
 package recoveryTool.component.graph;
 
+import recoveryTool.extractor.graph.FileNode;
 import recoveryTool.module.graph.ModuleNode;
+
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,11 +42,12 @@ public class ComponentNode {
         }
         return this.weight;
     }
+
     public double getInOutWeight() {
         if (this.weight != -1) {
             return this.weight;
         }
-        weight = this.getOutComponentEdges().size()+this.getInComponentEdges().size();
+        weight = this.getOutComponentEdges().size() + this.getInComponentEdges().size();
         return this.weight;
     }
 
@@ -96,12 +100,24 @@ public class ComponentNode {
     public void setInComponentEdges(List<ComponentEdge> inComponentEdges) {
         this.inComponentEdges = inComponentEdges;
     }
+
     public void addOutEdge(ComponentEdge edge1) {
         this.outComponentEdges.add(edge1);
     }
 
     public void addInEdge(ComponentEdge edge1) {
         this.inComponentEdges.add(edge1);
+    }
+
+    public List<FileNode> getIncludedFiles() {
+        List<FileNode> fileNodes = new ArrayList<>();
+
+        for (ModuleNode moduleNode : this.getIncludedModules()) {
+            for (FileNode fileNode : moduleNode.getIncludedFiles())
+                fileNodes.add(fileNode);
+        }
+
+        return fileNodes;
     }
 }
 
