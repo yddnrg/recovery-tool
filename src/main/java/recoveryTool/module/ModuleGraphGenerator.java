@@ -1,12 +1,12 @@
-package recoveryTool.modularity;
+package recoveryTool.module;
 
 import recoveryTool.extractor.graph.DependencyType;
 import recoveryTool.extractor.graph.FileEdge;
 import recoveryTool.extractor.graph.FileGraph;
 import recoveryTool.extractor.graph.FileNode;
-import recoveryTool.modularity.graph.ModuleEdge;
-import recoveryTool.modularity.graph.ModuleGraph;
-import recoveryTool.modularity.graph.ModuleNode;
+import recoveryTool.module.graph.ModuleEdge;
+import recoveryTool.module.graph.ModuleGraph;
+import recoveryTool.module.graph.ModuleNode;
 
 import java.util.*;
 

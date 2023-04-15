@@ -1,4 +1,4 @@
-package recoveryTool.modularity.graph;
+package recoveryTool.module.graph;
 
 import recoveryTool.extractor.graph.DependencyType;
 

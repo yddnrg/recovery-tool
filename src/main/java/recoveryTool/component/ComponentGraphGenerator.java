@@ -1,4 +1,4 @@
-package recoveryTool.componentization;
+package recoveryTool.component;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.math3.linear.EigenDecomposition;
@@ -7,13 +7,13 @@ import org.apache.commons.math3.linear.RealMatrix;
 import org.apache.commons.math3.linear.RealVector;
 import org.apache.commons.math3.ml.clustering.*;
 import org.apache.commons.math3.ml.distance.EuclideanDistance;
-import recoveryTool.componentization.graph.ComponentEdge;
-import recoveryTool.componentization.graph.ComponentGraph;
-import recoveryTool.componentization.graph.ComponentNode;
+import recoveryTool.component.graph.ComponentEdge;
+import recoveryTool.component.graph.ComponentGraph;
+import recoveryTool.component.graph.ComponentNode;
 import recoveryTool.extractor.graph.DependencyType;
-import recoveryTool.modularity.graph.ModuleEdge;
-import recoveryTool.modularity.graph.ModuleGraph;
-import recoveryTool.modularity.graph.ModuleNode;
+import recoveryTool.module.graph.ModuleEdge;
+import recoveryTool.module.graph.ModuleGraph;
+import recoveryTool.module.graph.ModuleNode;
 
 import java.util.*;
 

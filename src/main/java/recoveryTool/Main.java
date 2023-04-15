@@ -5,12 +5,12 @@ import java.io.IOException;
 import guru.nidi.graphviz.engine.Format;
 import guru.nidi.graphviz.engine.Graphviz;
 import guru.nidi.graphviz.model.MutableGraph;
-import recoveryTool.componentization.ComponentGraphGenerator;
-import recoveryTool.componentization.graph.ComponentGraph;
+import recoveryTool.component.ComponentGraphGenerator;
+import recoveryTool.component.graph.ComponentGraph;
 import recoveryTool.extractor.FileGraphGenerator;
 import recoveryTool.extractor.graph.FileGraph;
-import recoveryTool.modularity.ModuleGraphGenerator;
-import recoveryTool.modularity.graph.ModuleGraph;
+import recoveryTool.module.ModuleGraphGenerator;
+import recoveryTool.module.graph.ModuleGraph;
 
 
 import guru.nidi.graphviz.parse.Parser;
@@ -40,6 +40,8 @@ public class Main {
             componentGraphDot=componentGraph.generateDot();
             MutableGraph componentG = new Parser().read(componentGraphDot);
             Graphviz.fromGraph(componentG).render(Format.PNG).toFile(new File("component.png"));
+
+            componentGraph.generateXML("recoveryTool","recoveryTool.xml");
 
         } catch (IOException e) {
             e.printStackTrace();

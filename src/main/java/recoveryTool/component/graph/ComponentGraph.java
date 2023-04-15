@@ -1,14 +1,22 @@
-package recoveryTool.componentization.graph;
+package recoveryTool.component.graph;
 
-import com.kitfox.svg.A;
 import recoveryTool.extractor.graph.DependencyType;
-import recoveryTool.modularity.graph.ModuleNode;
+import recoveryTool.extractor.graph.FileEdge;
+import recoveryTool.extractor.graph.FileNode;
+import recoveryTool.module.graph.ModuleEdge;
+import recoveryTool.module.graph.ModuleNode;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.*;
+
+import org.jdom2.Document;
+import org.jdom2.Element;
+import org.jdom2.output.Format;
+import org.jdom2.output.XMLOutputter;
 
 public class ComponentGraph {
     private ComponentGraph() {
@@ -482,6 +490,57 @@ public class ComponentGraph {
             }
         }
         return null;
+    }
+
+    public void generateXML(String systemName, String fileName) {
+        Element root = new Element("system");
+        root.setAttribute("name", systemName);
+        Document doc = new Document(root);
+
+        for (ComponentNode componentNode : this.getNodes()) {
+            Element componentElement = new Element("component");
+            componentElement.setAttribute("name", componentNode.getNodeName());
+            root.addContent(componentElement);
+
+            for (ModuleNode moduleNode : componentNode.getIncludedModules()) {
+                Element moduleElement = new Element("module");
+                moduleElement.setAttribute("name", moduleNode.getNodeName());
+                componentElement.addContent(moduleElement);
+
+                for (FileNode fileNode : moduleNode.getIncludedFiles()) {
+                    Element fileElement = new Element("file");
+                    fileElement.setAttribute("name", fileNode.getNodeName());
+                    moduleElement.addContent(fileElement);
+
+                    for (FileEdge fileEdge : fileNode.getInFileEdges()) {
+                        Element headerElement = new Element("header");
+                        headerElement.setAttribute("name", fileEdge.getFromFileNode().getNodeName());
+                        fileElement.addContent(headerElement);
+                    }
+                }
+
+                for (ModuleEdge moduleEdge : moduleNode.getOutModuleEdges()) {
+                    Element relationElement = new Element("relation");
+                    relationElement.setAttribute("from", moduleEdge.getFromModuleNode().getNodeName());
+                    relationElement.setAttribute("to", moduleEdge.getToModuleNode().getNodeName());
+                    moduleElement.addContent(relationElement);
+                }
+            }
+            for (ComponentEdge componentEdge : componentNode.getOutComponentEdges()) {
+                Element relationElement = new Element("relation");
+                relationElement.setAttribute("from", componentEdge.getFromComponentNode().getNodeName());
+                relationElement.setAttribute("to", componentEdge.getToComponentNode().getNodeName());
+                componentElement.addContent(relationElement);
+            }
+        }
+
+        XMLOutputter xmlOutputter = new XMLOutputter();
+        xmlOutputter.setFormat(Format.getPrettyFormat());
+        try {
+            xmlOutputter.output(doc, new FileOutputStream(fileName));
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 }
 

@@ -1,6 +1,6 @@
-package recoveryTool.componentization.graph;
+package recoveryTool.component.graph;
 
-import recoveryTool.modularity.graph.ModuleNode;
+import recoveryTool.module.graph.ModuleNode;
 import java.util.ArrayList;
 import java.util.List;
 
