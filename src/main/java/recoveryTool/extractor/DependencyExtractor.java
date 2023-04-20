@@ -263,8 +263,14 @@ public class DependencyExtractor {
         for (TypeDeclaration typeA : typesA) {
             Type superClass = typeA.getSuperclassType();
             if (superClass != null) {
-                String superClassName = superClass.resolveBinding().getQualifiedName();
-                ans.add(superClassName);
+                ITypeBinding typeBinding = superClass.resolveBinding();
+                if (typeBinding != null) {
+                    String superClassName = typeBinding.getQualifiedName();
+                    ans.add(superClassName);
+                } else {
+                    System.out.println("superClass binding is null");
+                }
+
             }
         }
         return ans;
@@ -291,10 +297,21 @@ public class DependencyExtractor {
                 for (Object interfaceType : typeA.superInterfaceTypes()) {
                     if (interfaceType instanceof TypeDeclaration) {
                         TypeDeclaration interfaceTypeDeclaration = (TypeDeclaration) interfaceType;
-                        ans.add(interfaceTypeDeclaration.resolveBinding().getQualifiedName());
+                        ITypeBinding typeBinding = interfaceTypeDeclaration.resolveBinding();
+                        if (typeBinding != null) {
+                            ans.add(typeBinding.getQualifiedName());
+                        } else {
+                            System.out.println("implementation binding is null");
+                        }
+
                     } else if (interfaceType instanceof SimpleType) {
                         SimpleType interfaceTypeDeclaration = (SimpleType) interfaceType;
-                        ans.add(interfaceTypeDeclaration.resolveBinding().getQualifiedName());
+                        ITypeBinding typeBinding = interfaceTypeDeclaration.resolveBinding();
+                        if (typeBinding != null) {
+                            ans.add(typeBinding.getQualifiedName());
+                        } else {
+                            System.out.println("implementation binding is null");
+                        }
                     }
                 }
             }
@@ -304,8 +321,13 @@ public class DependencyExtractor {
 
     private void dfs(Type aType, int deep, List<String> ans) {
         ITypeBinding aTypeBinding = aType.resolveBinding();
-        String aTypeName = aTypeBinding.getQualifiedName();
-        ans.add(aTypeName);
+        if (aTypeBinding != null) {
+            String aTypeName = aTypeBinding.getQualifiedName();
+            ans.add(aTypeName);
+        } else {
+            System.out.println("association binding is null");
+        }
+
         if (aType.isParameterizedType()) {
             ParameterizedType aTmpType = (ParameterizedType) aType;
             for (Object type : aTmpType.typeArguments()) {
@@ -524,6 +546,16 @@ public class DependencyExtractor {
             if (binding != null) {
                 String className = binding.getDeclaringClass().getQualifiedName();
                 ans.add(className);
+            } else if (node.getExpression() != null) {
+                Expression expression = node.getExpression();
+                ITypeBinding typeBinding = expression.resolveTypeBinding();
+                if (typeBinding != null) {
+                    ans.add(typeBinding.getQualifiedName());
+                } else {
+//                    System.out.println("call binding is null");
+                }
+            } else {
+//                System.out.println("call binding is null");
             }
             return true;
         }
@@ -532,6 +564,7 @@ public class DependencyExtractor {
             return ans;
         }
     }
+
 
     private class JavaInstanceVisitor extends ASTVisitor {
         private List<String> ans = new ArrayList<String>();
@@ -548,8 +581,13 @@ public class DependencyExtractor {
             if (type instanceof SimpleType) {
                 SimpleType simpleType = (SimpleType) type;
                 org.eclipse.jdt.core.dom.ITypeBinding binding = simpleType.resolveBinding();
-                String typeName = binding.getQualifiedName();
-                ans.add(typeName);
+                if (binding != null) {
+                    String typeName = binding.getQualifiedName();
+                    ans.add(typeName);
+                } else {
+                    System.out.println("instance binding is null");
+                }
+
             }
             return true;
         }

@@ -15,7 +15,7 @@ public class Main {
         ComponentGraphGenerator componentGraphGenerator = ComponentGraphGenerator.getInstance();
 
 
-        fileGraphGenerator.generateFileGraph("E:\\WebDownload\\jEdit", "E:\\WebDownload\\jEdit\\build", JAVA);
+        fileGraphGenerator.generateFileGraph("E:\\WebDownload\\jEdit", "E:\\WebDownload\\jEdit\\build", JAVA, -1);
 
         moduleGraphGenerator.generateModuleGraph();
 

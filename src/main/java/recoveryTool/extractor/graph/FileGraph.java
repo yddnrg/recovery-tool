@@ -27,6 +27,16 @@ public class FileGraph {
     private List<FileEdge> edges;
     private String rootPath;
     private int fileType;
+    private int KForClustering = -1;
+
+    public int getKForClustering() {
+        return KForClustering;
+    }
+
+    public void setKForClustering(int KForClustering) {
+        this.KForClustering = KForClustering;
+    }
+
 
     public int getFileType() {
         return fileType;

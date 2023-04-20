@@ -16,6 +16,7 @@ public class ComponentNode {
     private String fullPath;//子图的公共绝对路径
     private int validLine = 0;
     private double weight = -1;
+    private double weightForPreprocess = -1;
 
 
     public ComponentNode() {
@@ -118,6 +119,14 @@ public class ComponentNode {
         }
 
         return fileNodes;
+    }
+
+    public double getWeightForPreprocess() {
+        return weightForPreprocess;
+    }
+
+    public void setWeightForPreprocess(double weightForPreprocess) {
+        this.weightForPreprocess = weightForPreprocess;
     }
 }
 

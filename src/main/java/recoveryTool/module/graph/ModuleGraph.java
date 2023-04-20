@@ -32,6 +32,16 @@ public class ModuleGraph {
     private List<ModuleNode> nodes;
     private List<ModuleEdge> edges;
     private int fileType;
+    private int KForClustering = -1;
+
+    public int getKForClustering() {
+        return KForClustering;
+    }
+
+    public void setKForClustering(int KForClustering) {
+        this.KForClustering = KForClustering;
+    }
+
 
     public int getFileType() {
         return fileType;

@@ -22,7 +22,11 @@ public class FileNode {
         this.parentPath = file.getParent();
         List<String> list = new ArrayList<String>(Arrays.asList(parentPath.split("\\\\")));
         this.path = list.subList(rootListSize - 1, list.size());
-        this.relativePath = file.getAbsolutePath().substring(folderPath.length() + 1);
+        if (folderPath.endsWith("\\")) {
+            this.relativePath = file.getAbsolutePath().substring(folderPath.length());
+        } else {
+            this.relativePath = file.getAbsolutePath().substring(folderPath.length() + 1);
+        }
         if (relativePath.lastIndexOf('\\') == -1) {
             relativePath = list.get(rootListSize - 1) + "\\";
         } else {

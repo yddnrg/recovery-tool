@@ -8,6 +8,7 @@ import recoveryTool.extractor.graph.FileGraph;
 import recoveryTool.extractor.graph.FileNode;
 
 import java.io.*;
+import java.nio.file.Path;
 import java.util.*;
 
 import static recoveryTool.extractor.graph.FileGraph.CPlus;
@@ -41,8 +42,8 @@ public class FileGraphGenerator {
 
     private List<File> fileList;
 
-    public void generateFileGraph(String folderPath, String compilePath, int fileType) {
-        generateFileGraphNode(folderPath, fileType);
+    public void generateFileGraph(String folderPath, String compilePath, int fileType, int k) {
+        generateFileGraphNode(folderPath, fileType, k);
         generateFileGraphEdge(fileType, folderPath, compilePath);
 
 //        File fileGraphDot = null;
@@ -56,22 +57,37 @@ public class FileGraphGenerator {
 //        }
     }
 
-    public void generateFileGraphNode(String folderPath, int fileType) {
+    public void generateFileGraphNode(String folderPath, int fileType, int k) {
         fileGraph.setFileType(fileType);
         int rootListSize = new ArrayList<String>(Arrays.asList(folderPath.split("\\\\"))).size();
-        fileList = listFiles(folderPath, fileType);
+        Set<String> pathSet = new HashSet<String>();
+        fileList = listFiles(folderPath, fileType, pathSet);
+        System.out.println("system contains " + fileList.size() + " files");
         fileGraph.setRootPath(folderPath);
         Map<String, FileNode> nodeMap = new HashMap<String, FileNode>();
+        Set<String> firstNameSet = new HashSet<String>();
         for (File file : fileList) {
             try {
                 FileNode fileNode = new FileNode(file, folderPath);
                 fileNode.setValidLine(countValidLines(file));
                 nodeMap.put(file.getAbsolutePath(), fileNode);
+                firstNameSet.add(getFirstNameSet(file.getName()).toLowerCase());
             } catch (IOException e) {
                 e.printStackTrace();
             }
         }
+        firstNameSet.remove("main");
+        if (k <= 0) {
+            fileGraph.setKForClustering(pathSet.size());
+        } else {
+            fileGraph.setKForClustering(k);
+        }
         fileGraph.setNodes(nodeMap);
+    }
+
+    private String getFirstNameSet(String fileName) {
+        String[] words = fileName.split("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|([^a-zA-Z0-9]+)");
+        return words[0];
     }
 
     public void generateFileGraphEdge(int fileType, String folderPath, String compilePath) {
@@ -88,23 +104,25 @@ public class FileGraphGenerator {
      * @param folderPath 文件夹路径
      * @return 所有文件
      */
-    public List<File> listFiles(String folderPath, int fileType) {
+    public List<File> listFiles(String folderPath, int fileType, Set<String> pathSet) {
         List<File> fileList = new ArrayList<File>();
         File folder = new File(folderPath);
         if (folder.isDirectory()) {
             File[] subFolders = folder.listFiles();
             for (File subFolder : subFolders) {
-                fileList.addAll(listFiles(subFolder.getAbsolutePath(), fileType));
+                fileList.addAll(listFiles(subFolder.getAbsolutePath(), fileType, pathSet));
             }
             File[] subFiles = folder.listFiles();
             for (File subFile : subFiles) {
                 if (fileType == JAVA) {
                     if (!subFile.isDirectory() && subFile.getName().endsWith(".java")) {
                         fileList.add(subFile);
+                        pathSet.add(subFile.getParent());
                     }
                 } else if (fileType == CPlus) {
                     if (!subFile.isDirectory() && (subFile.getName().endsWith(".c") || subFile.getName().endsWith(".h") || subFile.getName().endsWith(".cpp"))) {
                         fileList.add(subFile);
+                        pathSet.add(subFile.getParent());
                     }
                 }
             }

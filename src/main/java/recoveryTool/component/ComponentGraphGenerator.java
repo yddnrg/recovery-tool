@@ -1,6 +1,5 @@
 package recoveryTool.component;
 
-import com.kitfox.svg.A;
 import guru.nidi.graphviz.engine.Format;
 import guru.nidi.graphviz.engine.Graphviz;
 import guru.nidi.graphviz.model.MutableGraph;
@@ -15,6 +14,7 @@ import recoveryTool.component.graph.ComponentEdge;
 import recoveryTool.component.graph.ComponentGraph;
 import recoveryTool.component.graph.ComponentNode;
 import recoveryTool.extractor.graph.DependencyType;
+import recoveryTool.extractor.graph.FileEdge;
 import recoveryTool.extractor.graph.FileNode;
 import recoveryTool.module.graph.ModuleEdge;
 import recoveryTool.module.graph.ModuleGraph;
@@ -45,6 +45,7 @@ public class ComponentGraphGenerator {
 
     public void generateComponentGraph() {
         componentGraph.setFileType(moduleGraph.getFileType());
+        componentGraph.setKForClustering(moduleGraph.getKForClustering());
         moduleGraph.sortNode();
         for (ModuleNode moduleNode : moduleGraph.getNodes()) {
             List<ModuleNode> list = new ArrayList<ModuleNode>();
@@ -95,7 +96,76 @@ public class ComponentGraphGenerator {
         } catch (IOException e) {
             e.printStackTrace();
         }
+        justTestFile();
+        justTestModule();
+    }
 
+    private void justTestFile() {
+        for (ComponentNode componentNode : componentGraph.getNodes()) {
+            Set<String> realDependencyFileName = new HashSet<>();
+            Set<String> dependencyFileName = new HashSet<>();
+            for (FileNode fileNode : componentNode.getIncludedFiles()) {
+                dependencyFileName.add(fileNode.getNodeName());
+                for (FileEdge toEdge : fileNode.getOutFileEdges()) {
+                    realDependencyFileName.add(toEdge.getToFileNode().getNodeName());
+                }
+                for (FileEdge fromEdge : fileNode.getInFileEdges()) {
+                    realDependencyFileName.add(fromEdge.getFromFileNode().getNodeName());
+                }
+            }
+            for (ComponentEdge toEdge : componentNode.getOutComponentEdges()) {
+                ComponentNode toNode = toEdge.getToComponentNode();
+                for (FileNode containerNode : toNode.getIncludedFiles()) {
+                    dependencyFileName.add(containerNode.getNodeName());
+                }
+            }
+            for (ComponentEdge fromEdge : componentNode.getInComponentEdges()) {
+                ComponentNode fromNode = fromEdge.getFromComponentNode();
+                for (FileNode containerNode : fromNode.getIncludedFiles()) {
+                    dependencyFileName.add(containerNode.getNodeName());
+                }
+            }
+            for (String name : realDependencyFileName) {
+                if (!dependencyFileName.contains(name)) {
+                    System.out.println("file:");
+                    System.out.println(componentNode.getNodeName() + " needs " + name);
+                }
+            }
+        }
+    }
+
+    private void justTestModule() {
+        for (ComponentNode componentNode : componentGraph.getNodes()) {
+            Set<String> realDependencyModuleName = new HashSet<>();
+            Set<String> dependencyModuleName = new HashSet<>();
+            for (ModuleNode moduleNode : componentNode.getIncludedModules()) {
+                dependencyModuleName.add(moduleNode.getNodeName());
+                for (ModuleEdge toEdge : moduleNode.getOutModuleEdges()) {
+                    realDependencyModuleName.add(toEdge.getToModuleNode().getNodeName());
+                }
+                for (ModuleEdge fromEdge : moduleNode.getInModuleEdges()) {
+                    realDependencyModuleName.add(fromEdge.getFromModuleNode().getNodeName());
+                }
+            }
+            for (ComponentEdge toEdge : componentNode.getOutComponentEdges()) {
+                ComponentNode toNode = toEdge.getToComponentNode();
+                for (ModuleNode containerNode : toNode.getIncludedModules()) {
+                    dependencyModuleName.add(containerNode.getNodeName());
+                }
+            }
+            for (ComponentEdge fromEdge : componentNode.getInComponentEdges()) {
+                ComponentNode fromNode = fromEdge.getFromComponentNode();
+                for (ModuleNode containerNode : fromNode.getIncludedModules()) {
+                    dependencyModuleName.add(containerNode.getNodeName());
+                }
+            }
+            for (String name : realDependencyModuleName) {
+                if (!dependencyModuleName.contains(name)) {
+                    System.out.println("module:");
+                    System.out.println(componentNode.getNodeName() + " needs " + name);
+                }
+            }
+        }
     }
 
     private void preprocess() {
@@ -628,14 +698,33 @@ public class ComponentGraphGenerator {
         return vectors;
     }
 
-    private int[] chooseKNode(List<ComponentNode> aloneNode) {
+    private int[] chooseKNodeByDegree(List<ComponentNode> aloneNode) {
         int tot = componentGraph.getNodes().size() - aloneNode.size();
         tot = (int) Math.ceil((double) tot / 7);
+        System.out.println("recoveryTool divide your project into " + tot + " components");
         int[] ans = new int[tot];
         int cnt = 0;
-        for (int i = 0; i < componentGraph.getNodes().size(); i++) {
+        for (int i = 0; i < componentGraph.getNodes().size() && cnt < tot; i++) {
             ComponentNode node = componentGraph.getNodes().get(i);
-            if ((!aloneNode.contains(node)) && i < tot) {
+            if (!aloneNode.contains(node)) {
+                ans[cnt++] = i;
+            }
+        }
+
+        return ans;
+    }
+
+    private int[] chooseKNodeByK(List<ComponentNode> aloneNode, int k) {
+        int tot = componentGraph.getNodes().size() - aloneNode.size();
+        if (tot < k) {
+            k = tot;
+        }
+        System.out.println("recoveryTool divide your project into " + k + " components");
+        int[] ans = new int[k];
+        int cnt = 0;
+        for (int i = 0; i < componentGraph.getNodes().size() && cnt < k; i++) {
+            ComponentNode node = componentGraph.getNodes().get(i);
+            if (!aloneNode.contains(node)) {
                 ans[cnt++] = i;
             }
         }
@@ -645,7 +734,7 @@ public class ComponentGraphGenerator {
 
     private int[] spectralCluster() {
 
-        componentGraph.sortNode();
+        componentGraph.sortNodeForCluster();
         List<ComponentNode> aloneNode = componentGraph.getAloneNode();
         // 构建图的节点、边和边权重信息
         List<ComponentNode> nodes = componentGraph.getNodes();
@@ -668,7 +757,8 @@ public class ComponentGraphGenerator {
         double[][] normalizedLaplacianMatrix = buildNormalizedLaplacianMatrix(laplacianMatrix, degreeMatrix);
 
         // 对拉普拉斯矩阵进行特征值分解，并将前k个特征向量作为新的数据点
-        int[] centerNodesId = chooseKNode(aloneNode);
+//        int[] centerNodesId = chooseKNodeByDegree(aloneNode);
+        int[] centerNodesId = chooseKNodeByK(aloneNode, componentGraph.getKForClustering());
         int k = centerNodesId.length;
         double[][] data = transformData(normalizedLaplacianMatrix, k);
 

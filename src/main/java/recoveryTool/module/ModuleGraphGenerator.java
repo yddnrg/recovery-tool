@@ -38,6 +38,7 @@ public class ModuleGraphGenerator {
 
     public void generateModuleGraph() {
         moduleGraph.setFileType(fileGraph.getFileType());
+        moduleGraph.setKForClustering(fileGraph.getKForClustering());
         //根据文件的目录将文件图聚类
         Map<String, List<FileNode>> dirMap = clusterByPath();
         for (String path : dirMap.keySet()) {
@@ -65,6 +66,42 @@ public class ModuleGraphGenerator {
         } catch (IOException e) {
             e.printStackTrace();
         }
+
+        justTest();
+    }
+
+    private void justTest() {
+        for (ModuleNode moduleNode : moduleGraph.getNodes()) {
+            List<String> realDependencyFileName = new ArrayList<>();
+            List<String> dependencyFileName = new ArrayList<>();
+            for (FileNode fileNode : moduleNode.getIncludedFiles()) {
+                dependencyFileName.add(fileNode.getNodeName());
+                for (FileEdge toEdge : fileNode.getOutFileEdges()) {
+                    realDependencyFileName.add(toEdge.getToFileNode().getNodeName());
+                }
+                for (FileEdge fromEdge : fileNode.getInFileEdges()) {
+                    realDependencyFileName.add(fromEdge.getFromFileNode().getNodeName());
+                }
+            }
+            for (ModuleEdge toEdge : moduleNode.getOutModuleEdges()) {
+                ModuleNode toNode = toEdge.getToModuleNode();
+                for (FileNode containerNode : toNode.getIncludedFiles()) {
+                    dependencyFileName.add(containerNode.getNodeName());
+                }
+            }
+            for (ModuleEdge fromEdge : moduleNode.getInModuleEdges()) {
+                ModuleNode fromNode = fromEdge.getFromModuleNode();
+                for (FileNode containerNode : fromNode.getIncludedFiles()) {
+                    dependencyFileName.add(containerNode.getNodeName());
+                }
+            }
+            for (String name : realDependencyFileName) {
+                if (!dependencyFileName.contains(name)) {
+                    System.out.println();
+                    System.out.println(moduleNode.getNodeName() + " needs " + name);
+                }
+            }
+        }
     }
 
     private void setDefaultName(ModuleNode moduleNode) {
@@ -84,7 +121,6 @@ public class ModuleGraphGenerator {
         }
 
         moduleNode.setNodeName(name);
-        System.out.println(name);
     }
 
     private Map<String, List<FileNode>> clusterByPath() {

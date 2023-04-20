@@ -22,6 +22,8 @@ import static recoveryTool.extractor.graph.FileGraph.CPlus;
 import static recoveryTool.extractor.graph.FileGraph.JAVA;
 
 public class ComponentGraph {
+    private boolean hasGetWeightForPreprocess = false;
+
     private ComponentGraph() {
         this.nodes = new LinkedList<ComponentNode>();
         this.edges = new LinkedList<ComponentEdge>();
@@ -40,6 +42,15 @@ public class ComponentGraph {
     private List<ComponentNode> nodes;
     private List<ComponentEdge> edges;
     private int fileType;
+    private int KForClustering = -1;
+
+    public int getKForClustering() {
+        return KForClustering;
+    }
+
+    public void setKForClustering(int KForClustering) {
+        this.KForClustering = KForClustering;
+    }
 
     public void setFileType(int fileType) {
         this.fileType = fileType;
@@ -138,7 +149,7 @@ public class ComponentGraph {
     }
 
     public List<ComponentNode> getDomainNodes() {
-        this.sortNode();
+        this.sortNodeForPreprocess();
         double tot = 0, avg = 0;
         for (ComponentNode node : this.nodes) {
             tot += node.getInOutWeight();
@@ -151,9 +162,8 @@ public class ComponentGraph {
         return new ArrayList(this.nodes.subList(0, end));
     }
 
-    public void sortNode() {
+    public void sortNodeForCluster() {
         this.nodes.sort(new Comparator() {
-
             @Override
             public int compare(Object o1, Object o2) {
                 ComponentNode node1 = (ComponentNode) o1, node2 = (ComponentNode) o2;
@@ -164,6 +174,48 @@ public class ComponentGraph {
                         return 0;
                     }
                     return node1.getValidLine() < node2.getValidLine() ? 1 : -1;
+                }
+                return edgeNum1.compareTo(edgeNum2) < 0 ? 1 : -1;
+            }
+        });
+    }
+
+    private void getWeightForPreprocess() {
+        double avgValidLine = 0, avgEdgeNum = 0, varValidLine = 0, varEdgeNum = 0;
+        int n = this.nodes.size();
+        for (ComponentNode componentNode : this.nodes) {
+            avgValidLine += componentNode.getValidLine();
+            avgEdgeNum += componentNode.getInOutWeight();
+        }
+        avgValidLine /= n;
+        avgEdgeNum /= n;
+        for (ComponentNode componentNode : this.nodes) {
+            varValidLine += Math.pow((componentNode.getValidLine() - avgValidLine), 2);
+            varEdgeNum += Math.pow((componentNode.getInOutWeight() - avgEdgeNum), 2);
+        }
+        varValidLine = Math.sqrt(varValidLine / n);
+        varEdgeNum = Math.sqrt(varEdgeNum / n);
+
+        for (ComponentNode componentNode : this.nodes) {
+            double normalValidLine = (componentNode.getValidLine() - avgValidLine) / varValidLine, normalEdgeNum = (componentNode.getInOutWeight() - avgEdgeNum) / varEdgeNum;
+            componentNode.setWeightForPreprocess((normalValidLine + normalEdgeNum));
+        }
+
+        this.hasGetWeightForPreprocess = true;
+    }
+
+    public void sortNodeForPreprocess() {
+        if (!this.hasGetWeightForPreprocess) {
+            getWeightForPreprocess();
+        }
+        this.nodes.sort(new Comparator() {
+            @Override
+            public int compare(Object o1, Object o2) {
+                ComponentNode node1 = (ComponentNode) o1, node2 = (ComponentNode) o2;
+                BigDecimal edgeNum1 = BigDecimal.valueOf(node1.getWeightForPreprocess()), edgeNum2 = BigDecimal.valueOf(node2.getWeightForPreprocess());
+
+                if (edgeNum1.compareTo(edgeNum2) == 0) {
+                    return 0;
                 }
                 return edgeNum1.compareTo(edgeNum2) < 0 ? 1 : -1;
             }
@@ -527,8 +579,8 @@ public class ComponentGraph {
                 Element moduleElement = new Element("module");
                 moduleElement.setAttribute("name", moduleNode.getNodeName());
                 componentElement.addContent(moduleElement);
-
                 for (FileNode fileNode : moduleNode.getIncludedFiles()) {
+
                     Element fileElement = new Element("file");
                     fileElement.setAttribute("name", fileNode.getNodeName());
                     moduleElement.addContent(fileElement);
@@ -554,6 +606,7 @@ public class ComponentGraph {
                 componentElement.addContent(relationElement);
             }
         }
+
 
         XMLOutputter xmlOutputter = new XMLOutputter();
         xmlOutputter.setFormat(Format.getPrettyFormat());
