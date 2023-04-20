@@ -1,10 +1,17 @@
 package recoveryTool.extractor;
 
+import guru.nidi.graphviz.engine.Format;
+import guru.nidi.graphviz.engine.Graphviz;
+import guru.nidi.graphviz.model.MutableGraph;
+import guru.nidi.graphviz.parse.Parser;
 import recoveryTool.extractor.graph.FileGraph;
 import recoveryTool.extractor.graph.FileNode;
 
 import java.io.*;
 import java.util.*;
+
+import static recoveryTool.extractor.graph.FileGraph.CPlus;
+import static recoveryTool.extractor.graph.FileGraph.JAVA;
 
 public class FileGraphGenerator {
 
@@ -34,23 +41,45 @@ public class FileGraphGenerator {
 
     private List<File> fileList;
 
-    public void generateFileGraphNode(String folderPath) throws IOException {
+    public void generateFileGraph(String folderPath, String compilePath, int fileType) {
+        generateFileGraphNode(folderPath, fileType);
+        generateFileGraphEdge(fileType, folderPath, compilePath);
+
+//        File fileGraphDot = null;
+//        try {
+//            fileGraphDot = fileGraph.generateDot();
+//            MutableGraph fileG = null;
+//            fileG = new Parser().read(fileGraphDot);
+//            Graphviz.fromGraph(fileG).render(Format.PNG).toFile(new File("file.png"));
+//        } catch (IOException e) {
+//            e.printStackTrace();
+//        }
+    }
+
+    public void generateFileGraphNode(String folderPath, int fileType) {
+        fileGraph.setFileType(fileType);
         int rootListSize = new ArrayList<String>(Arrays.asList(folderPath.split("\\\\"))).size();
-        fileList = listFiles(folderPath);
+        fileList = listFiles(folderPath, fileType);
         fileGraph.setRootPath(folderPath);
         Map<String, FileNode> nodeMap = new HashMap<String, FileNode>();
-
         for (File file : fileList) {
-            FileNode fileNode = new FileNode(file, folderPath);
-            fileNode.setValidLine(countValidLines(file));
-            nodeMap.put(file.getAbsolutePath(), fileNode);
+            try {
+                FileNode fileNode = new FileNode(file, folderPath);
+                fileNode.setValidLine(countValidLines(file));
+                nodeMap.put(file.getAbsolutePath(), fileNode);
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         }
-
         fileGraph.setNodes(nodeMap);
     }
 
-    public void generateFileGraphEdge(String folderPath) {
-        DependencyExtractor.getInstance().getEdge();
+    public void generateFileGraphEdge(int fileType, String folderPath, String compilePath) {
+        if (fileType == JAVA) {
+            DependencyExtractor.getInstance().getEdgeForJava(folderPath, compilePath);
+        } else if (fileType == CPlus) {
+            DependencyExtractor.getInstance().getEdgeForCPlus();
+        }
     }
 
     /**
@@ -59,18 +88,24 @@ public class FileGraphGenerator {
      * @param folderPath 文件夹路径
      * @return 所有文件
      */
-    public List<File> listFiles(String folderPath) {
+    public List<File> listFiles(String folderPath, int fileType) {
         List<File> fileList = new ArrayList<File>();
         File folder = new File(folderPath);
         if (folder.isDirectory()) {
             File[] subFolders = folder.listFiles();
             for (File subFolder : subFolders) {
-                fileList.addAll(listFiles(subFolder.getAbsolutePath()));
+                fileList.addAll(listFiles(subFolder.getAbsolutePath(), fileType));
             }
             File[] subFiles = folder.listFiles();
             for (File subFile : subFiles) {
-                if (!subFile.isDirectory() && subFile.getName().endsWith(".java")) {
-                    fileList.add(subFile);
+                if (fileType == JAVA) {
+                    if (!subFile.isDirectory() && subFile.getName().endsWith(".java")) {
+                        fileList.add(subFile);
+                    }
+                } else if (fileType == CPlus) {
+                    if (!subFile.isDirectory() && (subFile.getName().endsWith(".c") || subFile.getName().endsWith(".h") || subFile.getName().endsWith(".cpp"))) {
+                        fileList.add(subFile);
+                    }
                 }
             }
         }

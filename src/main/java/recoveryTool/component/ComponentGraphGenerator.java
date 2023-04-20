@@ -1,5 +1,9 @@
 package recoveryTool.component;
 
+import com.kitfox.svg.A;
+import guru.nidi.graphviz.engine.Format;
+import guru.nidi.graphviz.engine.Graphviz;
+import guru.nidi.graphviz.model.MutableGraph;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.math3.linear.EigenDecomposition;
 import org.apache.commons.math3.linear.MatrixUtils;
@@ -15,8 +19,10 @@ import recoveryTool.extractor.graph.FileNode;
 import recoveryTool.module.graph.ModuleEdge;
 import recoveryTool.module.graph.ModuleGraph;
 import recoveryTool.module.graph.ModuleNode;
+import guru.nidi.graphviz.parse.Parser;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.*;
 
 
@@ -38,6 +44,7 @@ public class ComponentGraphGenerator {
     private ComponentGraph componentGraph = ComponentGraph.getInstance();
 
     public void generateComponentGraph() {
+        componentGraph.setFileType(moduleGraph.getFileType());
         moduleGraph.sortNode();
         for (ModuleNode moduleNode : moduleGraph.getNodes()) {
             List<ModuleNode> list = new ArrayList<ModuleNode>();
@@ -53,7 +60,8 @@ public class ComponentGraphGenerator {
 
         Map<Integer, List<ComponentNode>> clusters = new HashMap<>();
         int[] labels = spectralCluster();
-        for (int i = 0; i < labels.length; i++) {
+
+        for (int i = 0; labels != null && i < labels.length; i++) {
             if (!clusters.containsKey(labels[i])) {
                 clusters.put(labels[i], new ArrayList<ComponentNode>());
             }
@@ -71,8 +79,21 @@ public class ComponentGraphGenerator {
         for (ComponentNode componentNode : componentGraph.getNodes()) {
             setDefaultName(componentNode);
         }
+        Set<String> nameSet = new HashSet<String>();
         for (ComponentNode componentNode : componentGraph.getNodes()) {
-            renameNode(componentNode);
+            String name = renameNode(componentNode, nameSet);
+            nameSet.add(name);
+        }
+
+        File componentGraphDot = null;
+        try {
+            componentGraphDot = componentGraph.generateDot();
+            MutableGraph componentG = new Parser().read(componentGraphDot);
+            Graphviz.fromGraph(componentG).render(Format.PNG).toFile(new File("component.png"));
+
+            componentGraph.generateXML("recoveryTool", "recoveryTool.xml");
+        } catch (IOException e) {
+            e.printStackTrace();
         }
 
     }
@@ -80,13 +101,14 @@ public class ComponentGraphGenerator {
     private void preprocess() {
         List<ComponentNode> domainList = null;
         domainList = componentGraph.getDomainNodes();
+        mergeSingle(domainList);
         mergeCouplesNode(domainList);
         mergeCloseCircle(domainList);
         mergeOpenCircle(domainList);
         mergeTransitiveCircle(domainList);
     }
 
-    public void renameNode(ComponentNode node) {
+    public String renameNode(ComponentNode node, Set<String> nameSet) {
         Map<String, Integer> dirMap = new HashMap<>();
         List<FileNode> files = node.getIncludedFiles();
         Set<FileNode> visited = new HashSet<>();
@@ -113,8 +135,10 @@ public class ComponentGraphGenerator {
         List<Map.Entry<String, Integer>> dirList = new ArrayList<>(dirMap.entrySet());
         dirList.sort((a, b) -> b.getValue() - a.getValue());
         if (dirList.size() == 1 || (((double) dirList.get(0).getValue()) / totValidLine) > 0.7) {
-            node.setNodeName(dirList.get(0).getKey());
-            return;
+            if (!nameSet.contains(dirList.get(0).getKey())) {
+                node.setNodeName(dirList.get(0).getKey());
+                return dirList.get(0).getKey();
+            }
         } else {
             Map<String, Integer> fatherDirMap = new HashMap<>();
             for (Map.Entry<String, Integer> entry : dirList) {
@@ -141,10 +165,16 @@ public class ComponentGraphGenerator {
             List<Map.Entry<String, Integer>> fatherDirList = new ArrayList<>(fatherDirMap.entrySet());
             fatherDirList.sort((a, b) -> b.getValue() - a.getValue());
             if (fatherDirList.size() == 1 || (((double) fatherDirList.get(0).getValue()) / totValidLine) > 0.7) {
-                node.setNodeName(fatherDirList.get(0).getKey());
-                return;
+                if (!nameSet.contains(fatherDirList.get(0).getKey())) {
+                    node.setNodeName(fatherDirList.get(0).getKey());
+                    return fatherDirList.get(0).getKey();
+                } else if (!nameSet.contains(dirList.get(0).getKey())) {
+                    node.setNodeName(dirList.get(0).getKey());
+                    return dirList.get(0).getKey();
+                }
             }
         }
+        return node.getNodeName();
     }
 
     private boolean isAncestor(String dir, Map<String, Integer> dirMap) {
@@ -160,7 +190,7 @@ public class ComponentGraphGenerator {
     }
 
     private boolean isSameDir(FileNode file1, FileNode file2) {
-        return file1.getFile().getParent().equals(file2.getFile().getParent());
+        return file1.getParentPath().equals(file2.getParentPath());
     }
 
     private String getFather(String dir) {
@@ -181,6 +211,29 @@ public class ComponentGraphGenerator {
             }
         }
         componentNode.setNodeName(maxLineNode.getNodeName());
+    }
+
+    public void mergeSingle(List<ComponentNode> domainNodes) {
+
+        List<ComponentNode> nodes = new ArrayList<ComponentNode>(domainNodes);
+        for (ComponentNode domainNode : nodes) {
+            List<ComponentEdge> inEdges = new ArrayList<ComponentEdge>(domainNode.getInComponentEdges());
+            for (ComponentEdge inEdge : inEdges) {
+                ComponentNode fromNode = inEdge.getFromComponentNode();
+                if (!domainNodes.contains(fromNode) && fromNode.getInComponentEdges().isEmpty() && fromNode.getOutComponentEdges().size() == 1) {
+                    domainNode = componentGraph.mergeNodes(domainNode, fromNode, domainNodes);
+                }
+            }
+
+            List<ComponentEdge> outEdges = new ArrayList<ComponentEdge>(domainNode.getOutComponentEdges());
+            for (ComponentEdge outEdge : outEdges) {
+                ComponentNode toNode = outEdge.getToComponentNode();
+                if (!domainNodes.contains(toNode) && toNode.getOutComponentEdges().isEmpty() && toNode.getInComponentEdges().size() == 1) {
+                    domainNode = componentGraph.mergeNodes(domainNode, toNode, domainNodes);
+                }
+            }
+        }
+        componentGraph.mergeEdges();
     }
 
     public void mergeCouplesNode(List<ComponentNode> domainNodes) {
@@ -504,7 +557,7 @@ public class ComponentGraphGenerator {
         double[][] centroids = new double[k][data[0].length];
         EuclideanDistance euclideanDistance = new EuclideanDistance();
 
-        // 随机选择k个初始聚类中心
+        // 选择k个初始聚类中心
         Random random = new Random();
         for (int i = 0; i < k; i++) {
             centroids[i] = data[centerId[i]].clone();
@@ -577,7 +630,7 @@ public class ComponentGraphGenerator {
 
     private int[] chooseKNode(List<ComponentNode> aloneNode) {
         int tot = componentGraph.getNodes().size() - aloneNode.size();
-        tot = (int) Math.ceil((double) tot / 3);
+        tot = (int) Math.ceil((double) tot / 7);
         int[] ans = new int[tot];
         int cnt = 0;
         for (int i = 0; i < componentGraph.getNodes().size(); i++) {
@@ -598,6 +651,10 @@ public class ComponentGraphGenerator {
         List<ComponentNode> nodes = componentGraph.getNodes();
         //非孤立的点个数
         int n = componentGraph.getNodes().size() - aloneNode.size();
+        if (n <= 5) {
+            System.out.println("the number of points is too small");
+            return null;
+        }
 
         // 根据边的权值构建图的相似度矩阵
         double[][] similarityMatrix = buildSimilarityMatrix(n, nodes);

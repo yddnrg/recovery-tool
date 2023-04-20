@@ -75,21 +75,34 @@ public class ModuleEdge {
         List<String> pathA = nodeA.getPath();
         List<String> pathB = nodeB.getPath();
         double tot = 0, mix = 0;
-        for (int i = 0; i < pathA.size() && i < pathB.size(); i++) {
+        int i;
+        for (i = 0; i < pathA.size() && i < pathB.size(); i++) {
             if (!pathA.get(i).equals(pathB.get(i))) {
                 mix = i;
                 tot = pathA.size() + pathB.size() - mix;
                 break;
             }
         }
-        if (tot == 0 && mix == 0) {
-            if (pathA.size() == pathB.size()) {
-                return 1;
+        double ans = -1;
+        if (mix == 0) {
+            if (tot == 0) {
+                if (pathA.size() == pathB.size()) {
+                    ans = 1;
+                } else {
+                    ans = pathA.size() < pathB.size() ? (double) pathA.size() / (double) pathB.size() : (double) pathB.size() / (double) pathA.size();
+                }
             } else {
-                return pathA.size() < pathB.size() ? (double) pathA.size() / (double) pathB.size() : (double) pathB.size() / (double) pathA.size();
+                if (i == 0) {
+                    ans = 1 / ((double) (pathA.size() + pathB.size() + 1));
+                }
             }
+        } else {
+            ans = mix / tot;
         }
-        return mix / tot;
+        if (ans < 1e-12) {
+            ans = ans;
+        }
+        return ans;
     }
 }
 

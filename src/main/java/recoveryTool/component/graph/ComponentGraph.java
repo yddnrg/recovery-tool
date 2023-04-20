@@ -18,6 +18,9 @@ import org.jdom2.Element;
 import org.jdom2.output.Format;
 import org.jdom2.output.XMLOutputter;
 
+import static recoveryTool.extractor.graph.FileGraph.CPlus;
+import static recoveryTool.extractor.graph.FileGraph.JAVA;
+
 public class ComponentGraph {
     private ComponentGraph() {
         this.nodes = new LinkedList<ComponentNode>();
@@ -36,7 +39,11 @@ public class ComponentGraph {
 
     private List<ComponentNode> nodes;
     private List<ComponentEdge> edges;
+    private int fileType;
 
+    public void setFileType(int fileType) {
+        this.fileType = fileType;
+    }
 
     public void setNodes(List<ComponentNode> nodes) {
         this.nodes = nodes;
@@ -64,8 +71,6 @@ public class ComponentGraph {
         }
         return null;
     }
-
-
 
 
     public File generateDot() {
@@ -111,7 +116,7 @@ public class ComponentGraph {
         for (int i = 0; i < str.length(); i++) {
             char c = str.charAt(i);
 
-            if (c == '\\') {
+            if (c == '\\' || c == '-' || c == '_') {
                 capitalizeNext = true;
             } else if (capitalizeNext) {
                 sb.append(Character.toUpperCase(c));
@@ -119,7 +124,11 @@ public class ComponentGraph {
             } else if (c == ':') {
                 continue;
             } else if (c == '.') {
-                break;
+                if (fileType == JAVA) {
+                    break;
+                } else if (fileType == CPlus) {
+                    capitalizeNext = true;
+                }
             } else {
                 sb.append(c);
             }
@@ -524,9 +533,9 @@ public class ComponentGraph {
                     fileElement.setAttribute("name", fileNode.getNodeName());
                     moduleElement.addContent(fileElement);
 
-                    for (FileEdge fileEdge : fileNode.getInFileEdges()) {
+                    for (FileEdge fileEdge : fileNode.getOutFileEdges()) {
                         Element headerElement = new Element("header");
-                        headerElement.setAttribute("name", fileEdge.getFromFileNode().getNodeName());
+                        headerElement.setAttribute("name", fileEdge.getToFileNode().getNodeName());
                         fileElement.addContent(headerElement);
                     }
                 }

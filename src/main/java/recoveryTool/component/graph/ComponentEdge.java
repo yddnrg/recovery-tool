@@ -83,18 +83,25 @@ public class ComponentEdge {
         List<String> pathA = nodeA.getPath();
         List<String> pathB = nodeB.getPath();
         double tot = 0, mix = 0;
-        for (int i = 0; i < pathA.size() && i < pathB.size(); i++) {
+        int i;
+        for (i = 0; i < pathA.size() && i < pathB.size(); i++) {
             if (!pathA.get(i).equals(pathB.get(i))) {
                 mix = i;
                 tot = pathA.size() + pathB.size() - mix;
                 break;
             }
         }
-        if (tot == 0 && mix == 0) {
-            if (pathA.size() == pathB.size()) {
-                return 1;
+        if (mix == 0) {
+            if (tot == 0) {
+                if (pathA.size() == pathB.size()) {
+                    return 1;
+                } else {
+                    return pathA.size() < pathB.size() ? (double) pathA.size() / (double) pathB.size() : (double) pathB.size() / (double) pathA.size();
+                }
             } else {
-                return pathA.size() < pathB.size() ? (double) pathA.size() / (double) pathB.size() : (double) pathB.size() / (double) pathA.size();
+                if (i == 0) {
+                    return 1 / ((double) (pathA.size() + pathB.size() + 1));
+                }
             }
         }
         return mix / tot;

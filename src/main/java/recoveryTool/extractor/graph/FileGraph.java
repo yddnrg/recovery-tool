@@ -20,10 +20,21 @@ public class FileGraph {
         return fileGraph;
     }
 
+    public static final int JAVA = 1;
+    public static final int CPlus = 2;
 
     private Map<String, FileNode> nodes;
     private List<FileEdge> edges;
     private String rootPath;
+    private int fileType;
+
+    public int getFileType() {
+        return fileType;
+    }
+
+    public void setFileType(int fileType) {
+        this.fileType = fileType;
+    }
 
     public void setRootPath(String rootPath) {
         this.rootPath = rootPath;
@@ -88,13 +99,17 @@ public class FileGraph {
         for (int i = 0; i < str.length(); i++) {
             char c = str.charAt(i);
 
-            if (c == '\\') {
+            if (c == '\\' || c == '-' || c == '_') {
                 capitalizeNext = true;
             } else if (capitalizeNext) {
                 sb.append(Character.toUpperCase(c));
                 capitalizeNext = false;
             } else if (c == '.') {
-                break;
+                if (fileType == JAVA) {
+                    break;
+                } else if (fileType == CPlus) {
+                    capitalizeNext = true;
+                }
             } else {
                 sb.append(c);
             }

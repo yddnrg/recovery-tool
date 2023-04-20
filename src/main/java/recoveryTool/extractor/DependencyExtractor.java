@@ -1,6 +1,19 @@
 package recoveryTool.extractor;
 
 
+import org.apache.commons.math3.util.Pair;
+import org.eclipse.cdt.core.dom.ast.*;
+import org.eclipse.cdt.core.dom.ast.IBinding;
+import org.eclipse.cdt.core.dom.ast.cpp.*;
+import org.eclipse.cdt.core.dom.ast.gnu.cpp.GPPLanguage;
+import org.eclipse.cdt.core.index.IIndex;
+import org.eclipse.cdt.core.model.ILanguage;
+import org.eclipse.cdt.core.parser.*;
+import org.eclipse.cdt.internal.core.dom.parser.cpp.CPPASTBaseSpecifier;
+import org.eclipse.cdt.internal.core.dom.parser.cpp.CPPASTCompositeTypeSpecifier;
+import org.eclipse.cdt.internal.core.dom.parser.cpp.CPPVariable;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.jdt.core.dom.ASTVisitor;
 import recoveryTool.extractor.graph.DependencyType;
 import recoveryTool.extractor.graph.FileEdge;
 import recoveryTool.extractor.graph.FileNode;
@@ -32,7 +45,6 @@ public class DependencyExtractor {
     private FileGraphGenerator fileGraphGenerator = FileGraphGenerator.getInstance();
     private List<FileEdge> fileEdgeList;
     private Map<String, FileNode> nodeMap;
-    private MyVisitor myVisitor = null;
 
 
     /**
@@ -41,7 +53,7 @@ public class DependencyExtractor {
      * @param file 待生成抽象语法树的文件
      * @return 抽象语法树
      */
-    public CompilationUnit generateAST(File file) {
+    public CompilationUnit generateASTFromJava(File file, String folderPath, String compilePath) {
         CompilationUnit ast;
 
         // 1. 读取源文件代码
@@ -69,7 +81,9 @@ public class DependencyExtractor {
         astParser.setBindingsRecovery(true);
         astParser.setStatementsRecovery(true);
 
-        astParser.setEnvironment(null, null, null, true);
+        String[] classPathEntries = {compilePath};
+        String[] sourcePathEntries = {folderPath};
+        astParser.setEnvironment(classPathEntries, sourcePathEntries, null, true);
         astParser.setUnitName(file.getName());
 
         // 6. 创建编辑单元（抽象语法树根节点）
@@ -82,210 +96,238 @@ public class DependencyExtractor {
     /**
      * 分析源文件，并生成依赖边
      */
-    public void getEdge() {
+    public void getEdgeForJava(String folderPath, String compilePath) {
         if (fileGraphGenerator.getFileGraph().getEdges() == null) {
             fileGraphGenerator.getFileGraph().setEdges(new ArrayList<FileEdge>());
         }
         fileEdgeList = fileGraphGenerator.getFileGraph().getEdges();
         nodeMap = fileGraphGenerator.getFileGraph().getNodes();
-        for (File fileA : fileGraphGenerator.getFileList()) {
-            for (File fileB : fileGraphGenerator.getFileList()) {
-                if (fileA == fileB) {
-                    continue;
-                }
-                CompilationUnit compilationUnitA = generateAST(fileA);
-                CompilationUnit compilationUnitB = generateAST(fileB);
+        List<CompilationUnit> compilationUnits = new ArrayList<>();
+        Map<String, FileNode> astNodeMap = new HashMap<>();
 
-                String fullPathA = fileA.getAbsolutePath();
-                String fullPathB = fileB.getAbsolutePath();
-                FileNode fromNode = nodeMap.get(fullPathA);
-                FileNode toNode = nodeMap.get(fullPathB);
+        for (File file : fileGraphGenerator.getFileList()) {
+            FileNode fileNode = nodeMap.get(file.getAbsolutePath());
+            CompilationUnit compilationUnit = generateASTFromJava(file, folderPath, compilePath);
+            compilationUnits.add(compilationUnit);
+            if (compilationUnit.types().size() != 0) {
+                if (compilationUnit.types().get(0) instanceof TypeDeclaration) {
+                    TypeDeclaration[] typeDeclarations = (TypeDeclaration[]) compilationUnit.types().toArray(new TypeDeclaration[0]);
+                    for (TypeDeclaration typeDeclaration : typeDeclarations) {
+                        ITypeBinding typeBinding = typeDeclaration.resolveBinding();
+                        String name = typeBinding.getQualifiedName();
+                        astNodeMap.put(name, fileNode);
+                    }
+                } else if (compilationUnit.types().get(0) instanceof EnumDeclaration) {
+                    EnumDeclaration[] enumDeclarations = (EnumDeclaration[]) compilationUnit.types().toArray(new EnumDeclaration[0]);
+                    for (EnumDeclaration enumDeclaration : enumDeclarations) {
+                        ITypeBinding typeBinding = enumDeclaration.resolveBinding();
+                        String name = typeBinding.getQualifiedName();
+                        astNodeMap.put(name, fileNode);
+                    }
+                } else if (compilationUnit.types().get(0) instanceof AnnotationTypeDeclaration) {
+                    AnnotationTypeDeclaration[] annotationTypeDeclarations = (AnnotationTypeDeclaration[]) compilationUnit.types().toArray(new AnnotationTypeDeclaration[0]);
+                    for (AnnotationTypeDeclaration annotationTypeDeclaration : annotationTypeDeclarations) {
+                        ITypeBinding typeBinding = annotationTypeDeclaration.resolveBinding();
+                        String name = typeBinding.getQualifiedName();
+                        astNodeMap.put(name, fileNode);
+                    }
+                }
+            }
+        }
+        int size = compilationUnits.size();
+        Map<Pair<FileNode, FileNode>, FileEdge> existEdge = new HashMap<Pair<FileNode, FileNode>, FileEdge>();
+        for (int i = 0; i < size; i++) {
+            CompilationUnit compilationUnit = compilationUnits.get(i);
+            FileNode fromNode = nodeMap.get(fileGraphGenerator.getFileList().get(i).getAbsolutePath());
+            if (fromNode.getNodeName().equals("KeymapManagerImpl.java")) {
+                fromNode = fromNode;
+            }
+
+            //判断继承关系
+            List<String> superClasses = getSuperClasses(compilationUnit);
+            generateJavaEdgeByType(superClasses, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+
+            //判断实现关系
+            List<String> implementations = getImplementations(compilationUnit);
+            generateJavaEdgeByType(implementations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+
+            //判断关联关系
+            List<String> associations = getAssociations(compilationUnit);
+            generateJavaEdgeByType(associations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+
+            //判断函数调用关系
+            List<String> methodCalls = getMethodCalls(compilationUnit);
+            generateJavaEdgeByType(methodCalls, DependencyType.Call, fromNode, astNodeMap, existEdge);
+
+            //判断实例化关系
+            List<String> instances = getInstances(compilationUnit);
+            generateJavaEdgeByType(instances, DependencyType.Instantiation, fromNode, astNodeMap, existEdge);
+
+            //判断参数耦合关系
+            List<String> methodParameters = getMethodParameters(compilationUnit);
+            generateJavaEdgeByType(methodParameters, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
+            //判断返回耦合关系
+            List<String> methodReturns = getMethodReturns(compilationUnit);
+            generateJavaEdgeByType(methodReturns, DependencyType.Return, fromNode, astNodeMap, existEdge);
+
+            //判断变量声明耦合关系
+            List<String> variables = getVariables(compilationUnit);
+            generateJavaEdgeByType(variables, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
+
+            //判断引用耦合关系
+            List<String> importClasses = getImportClasses(compilationUnit);
+            generateJavaEdgeByType(importClasses, DependencyType.Import, fromNode, astNodeMap, existEdge);
+
+        }
 
 
-                Map<DependencyType, Integer> map = new HashMap<DependencyType, Integer>();
-                int count = 0;
-                //判断继承与实现关系
-                if (isSubclass(compilationUnitA, compilationUnitB) || isImplementation(compilationUnitA, compilationUnitB)) {
-                    map.put(DependencyType.OtherAssociation, 1);
-                }
-                //判断关联关系
-                count = countCouplingAndAssociation(compilationUnitA, compilationUnitB);
-                if (count != 0) {
-                    map.put(DependencyType.OtherAssociation, count);
-                    count = 0;
-                }
-                //判断函数调用关系
-                count = countMethodInvocations(compilationUnitA, compilationUnitB);
-                if (count != 0) {
-                    map.put(DependencyType.Call, count);
-                    count = 0;
-                }
-                //判断实例化关系
-                count = countInstances(compilationUnitA, compilationUnitB);
-                if (count != 0) {
-                    map.put(DependencyType.Instantiation, count);
-                    count = 0;
-                }
-                //判断参数耦合关系
-                count = countMethodParameterBType(compilationUnitA, compilationUnitB);
-                if (count != 0) {
-                    map.put(DependencyType.Parameter, count);
-                    count = 0;
-                }
-                //判断返回耦合关系
-                count = countMethodReturnBType(compilationUnitA, compilationUnitB);
-                if (count != 0) {
-                    map.put(DependencyType.Return, count);
-                    count = 0;
-                }
-                //判断变量声明耦合关系
-                count = countVariables(compilationUnitA, compilationUnitB);
-                if (count != 0) {
-                    map.put(DependencyType.DeclarationType, count);
-                    count = 0;
-                }
-                //判断引用耦合关系
-                count = countImported(compilationUnitA, compilationUnitB);
-                if (count != 0) {
-                    map.put(DependencyType.Import, count);
-                    count = 0;
-                }
-                if (!map.isEmpty()) {
-//                    System.out.println(fromNode.getNodeName() + " to " + toNode.getNodeName() + " : " + map);
-                    FileEdge fileEdge = new FileEdge();
+    }
+
+    private void generateJavaEdgeByType(List<String> dependencies, DependencyType type, FileNode fromNode, Map<String, FileNode> astNodeMap, Map<Pair<FileNode, FileNode>, FileEdge> existEdge) {
+        for (String dependency : dependencies) {
+            FileNode toNode = astNodeMap.get(dependency);
+            if (toNode != null && !fromNode.equals(toNode)) {
+                Pair<FileNode, FileNode> twoPoint = new Pair<FileNode, FileNode>(fromNode, toNode);
+                FileEdge fileEdge = existEdge.get(twoPoint);
+                if (fileEdge == null) {
+                    fileEdge = new FileEdge();
+                    Map<DependencyType, Integer> map = new HashMap<DependencyType, Integer>();
+                    map.put(type, 1);
                     fileEdge.setFromNode(fromNode);
                     fileEdge.setToNode(toNode);
                     fileEdge.setType(map);
                     fileEdgeList.add(fileEdge);
+                    existEdge.put(twoPoint, fileEdge);
                     fromNode.getOutFileEdges().add(fileEdge);
                     toNode.getInFileEdges().add(fileEdge);
+                } else {
+                    Map<DependencyType, Integer> map = fileEdge.getType();
+                    Integer count = map.get(type);
+                    if (count != null) {
+                        count++;
+                        map.put(type, count);
+                    } else {
+                        map.put(type, 1);
+                    }
                 }
             }
-
         }
+    }
 
+    private void generateCPlusEdgeByType(List<String> dependencies, DependencyType type, FileNode fromNode, Map<String, FileNode> astNodeMap, Map<Pair<FileNode, FileNode>, FileEdge> existEdge) {
+        for (String dependency : dependencies) {
+            FileNode toNode = astNodeMap.get(dependency);
+            if (toNode != null) {
+                Pair<FileNode, FileNode> twoPoint = new Pair<FileNode, FileNode>(fromNode, toNode);
+                FileEdge fileEdge = existEdge.get(twoPoint);
+                if (fileEdge == null) {
+                    fileEdge = new FileEdge();
+                    Map<DependencyType, Integer> map = new HashMap<DependencyType, Integer>();
+                    map.put(type, 1);
+                    fileEdge.setFromNode(fromNode);
+                    fileEdge.setToNode(toNode);
+                    fileEdge.setType(map);
+                    fileEdgeList.add(fileEdge);
+                    existEdge.put(twoPoint, fileEdge);
+                } else {
+                    Map<DependencyType, Integer> map = fileEdge.getType();
+                    Integer count = map.get(type);
+                    if (count != null) {
+                        count++;
+                        map.put(type, count);
+                    } else {
+                        map.put(type, 1);
+                    }
+                }
+                fromNode.getOutFileEdges().add(fileEdge);
+                toNode.getInFileEdges().add(fileEdge);
+            }
+        }
     }
 
     /**
      * 判断类A是否继承于类B,A是否是B的子类
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
-     * @return 是否存在继承关系
+     * @return A父类的名字列表
      */
-    private boolean isSubclass(CompilationUnit classA, CompilationUnit classB) {
-
+    private List<String> getSuperClasses(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
         // 获取TypeDeclaration
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return false;
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
-        TypeDeclaration typeA = (TypeDeclaration) classA.types().get(0);
-        TypeDeclaration typeB = (TypeDeclaration) classB.types().get(0);
+        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
 
-        Type superClass = typeA.getSuperclassType();
-        if (superClass != null) {
-            String superClassName = superClass.toString();
-            if (superClassName.equals(typeB.getName().toString())) {
-                return true;
+        // 遍历所有的类声明
+        for (TypeDeclaration typeA : typesA) {
+            Type superClass = typeA.getSuperclassType();
+            if (superClass != null) {
+                String superClassName = superClass.resolveBinding().getQualifiedName();
+                ans.add(superClassName);
             }
         }
-        return false;
+        return ans;
     }
 
     /**
      * 判断类A是否实现类B,A是否是B的子类
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 是否存在实现关系
      */
-    private boolean isImplementation(CompilationUnit classA, CompilationUnit classB) {
-
+    private List<String> getImplementations(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
         // 获取TypeDeclaration
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return false;
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
-        TypeDeclaration typeA = (TypeDeclaration) classA.types().get(0);
-        TypeDeclaration typeB = (TypeDeclaration) classB.types().get(0);
+        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
 
-        boolean implementsB = false;
-        if (typeA != null && typeB != null) {
-            // 遍历A的接口
-            for (Object interfaceType : typeA.superInterfaceTypes()) {
-                if (interfaceType instanceof TypeDeclaration) {
-                    TypeDeclaration interfaceTypeDeclaration = (TypeDeclaration) interfaceType;
-                    // 判断接口是否为B或者B的子接口
-                    if (interfaceTypeDeclaration.getName().getIdentifier().equals(typeB.getName().getIdentifier())) {
-                        implementsB = true;
-                    }
-                } else if (interfaceType instanceof SimpleType) {
-                    SimpleType interfaceTypeDeclaration = (SimpleType) interfaceType;
-                    // 判断接口是否为B或者B的子接口
-                    if (interfaceTypeDeclaration.getName().getFullyQualifiedName().equals(typeB.getName().getFullyQualifiedName())) {
-                        implementsB = true;
+        // 遍历所有的类声明
+        for (TypeDeclaration typeA : typesA) {
+            if (typeA != null) {
+                // 遍历A的接口
+                for (Object interfaceType : typeA.superInterfaceTypes()) {
+                    if (interfaceType instanceof TypeDeclaration) {
+                        TypeDeclaration interfaceTypeDeclaration = (TypeDeclaration) interfaceType;
+                        ans.add(interfaceTypeDeclaration.resolveBinding().getQualifiedName());
+                    } else if (interfaceType instanceof SimpleType) {
+                        SimpleType interfaceTypeDeclaration = (SimpleType) interfaceType;
+                        ans.add(interfaceTypeDeclaration.resolveBinding().getQualifiedName());
                     }
                 }
             }
         }
-        return implementsB;
+        return ans;
     }
 
-    private int dfs(Type aType, CompilationUnit classB, int cnt, int deep) {
+    private void dfs(Type aType, int deep, List<String> ans) {
         ITypeBinding aTypeBinding = aType.resolveBinding();
         String aTypeName = aTypeBinding.getQualifiedName();
-        if (classB.types().get(0) instanceof TypeDeclaration) {
-            TypeDeclaration[] typesB = (TypeDeclaration[]) classB.types().toArray(new TypeDeclaration[0]);
-            // 遍历所有的类声明
-            for (TypeDeclaration typeB : typesB) {
-                // 判断类型信息是否为B
-                ITypeBinding bTypeBinding = typeB.resolveBinding();
-                String bTypeName = bTypeBinding.getQualifiedName();
-                if ((aTypeName.equals(bTypeName)) || (deep != 0 && aTypeName.equals(bTypeName.subSequence(bTypeName.lastIndexOf(".") + 1, bTypeName.length())))) {
-                    // 如果类型相同，则存在组合或关联关系
-                    cnt++;
-                }
-            }
-        } else {
-            EnumDeclaration[] typesB = (EnumDeclaration[]) classB.types().toArray(new EnumDeclaration[0]);
-            // 遍历所有的类声明
-            for (EnumDeclaration typeB : typesB) {
-                // 判断类型信息是否为B
-                ITypeBinding bTypeBinding = typeB.resolveBinding();
-                String bTypeName = bTypeBinding.getQualifiedName();
-                if ((aTypeName.equals(bTypeName)) || (deep != 0 && aTypeName.equals(bTypeName.subSequence(bTypeName.lastIndexOf(".") + 1, bTypeName.length())))) {
-                    // 如果类型相同，则存在组合或关联关系
-                    cnt++;
-                }
-            }
-
-        }
+        ans.add(aTypeName);
         if (aType.isParameterizedType()) {
             ParameterizedType aTmpType = (ParameterizedType) aType;
             for (Object type : aTmpType.typeArguments()) {
-                ITypeBinding bbTypeBinding = ((Type) type).resolveBinding();
                 if (type instanceof Type) {
-                    cnt = dfs((Type) type, classB, cnt, deep + 1);
+                    dfs((Type) type, deep + 1, ans);
                 }
             }
-
         }
-        return cnt;
     }
 
     /**
      * 判断类A与类B关联，并输出关联次数
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 关联次数
      */
-    private int countCouplingAndAssociation(CompilationUnit classA, CompilationUnit classB) {
-        // 获取A和B中的所有类声明
-        if (!(classA.types().get(0) instanceof TypeDeclaration)) {
-            return 0;
+    private List<String> getAssociations(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
-        //计算关联次数
-        int cnt = 0;
         TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
 
         // 遍历所有的类声明
@@ -294,42 +336,44 @@ public class DependencyExtractor {
             FieldDeclaration[] aFields = typeA.getFields();
             for (FieldDeclaration aField : aFields) {
                 // 获取FieldDeclaration的类型信息
-                cnt = dfs(aField.getType(), classB, cnt, 0);
+                dfs(aField.getType(), 0, ans);
             }
         }
-        return cnt;
+        return ans;
     }
 
     /**
      * 判断类A调用类B中函数，并输出次数
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 关联次数
      */
-    private int countMethodInvocations(CompilationUnit classA, CompilationUnit classB) {
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return 0;
+    private List<String> getMethodCalls(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
-        MyVisitor visitor = new MyVisitor(classB);
+
+        MethodCallVisitor visitor = new MethodCallVisitor(ans);
         classA.accept(visitor);
-        return visitor.getMethodCount();
+        return visitor.getAns();
     }
 
     /**
      * 判断类A中是否有B类型的参数，并输出次数
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 参数为B的个数
      */
-    private int countMethodParameterBType(CompilationUnit classA, CompilationUnit classB) {
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return 0;
+    private List<String> getMethodParameters(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
         TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
-        TypeDeclaration[] typesB = (TypeDeclaration[]) classB.types().toArray(new TypeDeclaration[0]);
-        int count = 0;
+
         for (TypeDeclaration aType : typesA) {
             MethodDeclaration[] methods = aType.getMethods();
             for (MethodDeclaration method : methods) {
@@ -337,180 +381,691 @@ public class DependencyExtractor {
                     for (Object parameter : method.parameters()) {
                         if (parameter instanceof SingleVariableDeclaration) {
                             SingleVariableDeclaration var = (SingleVariableDeclaration) parameter;
-                            if (var.getType().resolveBinding() != null
-                                    && var.getType().resolveBinding().getQualifiedName().equals(typesB[0].resolveBinding().getQualifiedName())) {
-                                count++;
+                            if (var.getType().resolveBinding() != null) {
+                                ans.add(var.getType().resolveBinding().getQualifiedName());
+                            } else {
+                                System.out.println("param binding is null");
                             }
                         }
                     }
                 }
             }
         }
-        return count;
+        return ans;
     }
 
     /**
      * 判断类A中是否有B类型的返回，并输出次数
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 返回为B的个数
      */
-    private int countMethodReturnBType(CompilationUnit classA, CompilationUnit classB) {
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return 0;
+    private List<String> getMethodReturns(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
         TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
-        TypeDeclaration[] typesB = (TypeDeclaration[]) classB.types().toArray(new TypeDeclaration[0]);
-        int count = 0;
+
         for (TypeDeclaration aType : typesA) {
             MethodDeclaration[] methods = aType.getMethods();
             for (MethodDeclaration method : methods) {
-                if (method.getReturnType2() != null && method.getReturnType2().resolveBinding() != null
-                        && method.getReturnType2().resolveBinding().getQualifiedName().equals(typesB[0].resolveBinding().getQualifiedName())) {
-                    count++;
+                if (method.getReturnType2() != null && method.getReturnType2().resolveBinding() != null) {
+                    ans.add(method.getReturnType2().resolveBinding().getQualifiedName());
+                } else if (method.getReturnType2() != null && method.getReturnType2().resolveBinding() == null) {
+                    System.out.println("return binding is null");
                 }
             }
         }
-        return count;
+        return ans;
     }
 
     /**
      * 判断类A中是否有B类型的实例化，并输出次数
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 返回为B的个数
      */
-    private int countInstances(CompilationUnit classA, CompilationUnit classB) {
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return 0;
+    private List<String> getInstances(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
-        MyVisitor myVisitor = new MyVisitor(classB);
-        classA.accept(myVisitor);
-        return myVisitor.getInstanceCount();
+
+        JavaInstanceVisitor visitor = new JavaInstanceVisitor(ans);
+        classA.accept(visitor);
+        return visitor.getAns();
     }
 
     /**
      * 判断类A中是否有B类型的变量声明，并输出次数
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 变量为B的个数
      */
-    private int countVariables(CompilationUnit classA, CompilationUnit classB) {
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return 0;
+    private List<String> getVariables(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
-        MyVisitor myVisitor = new MyVisitor(classB);
-        classA.accept(myVisitor);
-        return myVisitor.getVariableCount();
+
+        JavaVariableVisitor visitor = new JavaVariableVisitor(ans);
+        classA.accept(visitor);
+        return visitor.getAns();
     }
 
     /**
      * 判断类A中是否有B类型的引用，并输出次数
      *
      * @param classA 类A对应的抽象语法树
-     * @param classB 类B对应的抽象语法树
      * @return 返回引用B的个数
      */
-    private int countImported(CompilationUnit classA, CompilationUnit classB) {
-        if (!(classA.types().get(0) instanceof TypeDeclaration) || !(classB.types().get(0) instanceof TypeDeclaration)) {
-            return 0;
+    private List<String> getImportClasses(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
+            return ans;
         }
-        int count = 0;
+
         for (Object obj : classA.imports()) {
             if (obj instanceof ImportDeclaration) {
                 ImportDeclaration imp = (ImportDeclaration) obj;
-                if ((classB.getPackage() != null)) {
-                    if (imp.getName().getFullyQualifiedName().equals(classB.getPackage().getName().getFullyQualifiedName() + "." + ((TypeDeclaration) classB.types().get(0)).getName())) {
-                        count++;
-                    }
-                }
-
+                ans.add(imp.getName().getFullyQualifiedName());
             }
         }
-        return count;
+        return ans;
     }
 
 
     /**
      * 重写visit方法，以便完全遍历语法树
      */
-    private class MyVisitor extends ASTVisitor {
-        private int methodCount = 0;
-        private int instanceCount = 0;
-        private int variableCount = 0;
-        private CompilationUnit classB;
+    private class JavaVariableVisitor extends ASTVisitor {
+        private List<String> ans = new ArrayList<String>();
 
-        public MyVisitor(CompilationUnit B) {
-            this.classB = B;
+        public JavaVariableVisitor(List<String> ans) {
+            this.ans = ans;
+        }
+
+
+        @Override
+        public boolean visit(VariableDeclarationStatement node) {
+            ITypeBinding binding = node.getType().resolveBinding();
+            if (binding != null) {
+                String className = binding.getQualifiedName();
+                ans.add(className);
+            } else {
+                System.out.println("variable binding is null");
+            }
+
+            return super.visit(node);
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+
+    }
+
+
+    private class MethodCallVisitor extends ASTVisitor {
+        private List<String> ans = new ArrayList<String>();
+
+        public MethodCallVisitor(List<String> ans) {
+            this.ans = ans;
         }
 
         @Override
         public boolean visit(MethodInvocation node) {
-            TypeDeclaration typeB = (TypeDeclaration) classB.types().get(0);
-            if (node.getExpression() != null) {
-                ITypeBinding methodBinding = node.getExpression().resolveTypeBinding();
-                if (methodBinding != null) {
-                    if (methodBinding.getQualifiedName().equals(typeB.resolveBinding().getQualifiedName())) {
-                        methodCount++;
-                    }
-                }
+            IMethodBinding binding = node.resolveMethodBinding();
+            if (binding != null) {
+                String className = binding.getDeclaringClass().getQualifiedName();
+                ans.add(className);
             }
-
             return true;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    private class JavaInstanceVisitor extends ASTVisitor {
+        private List<String> ans = new ArrayList<String>();
+
+
+        public JavaInstanceVisitor(List<String> ans) {
+            this.ans = ans;
         }
 
 
         @Override
         public boolean visit(ClassInstanceCreation node) {
-            TypeDeclaration typeB = (TypeDeclaration) classB.types().get(0);
             Type type = node.getType();
             if (type instanceof SimpleType) {
-                String typeName = ((SimpleType) type).getName().getFullyQualifiedName();
-                if (typeName.equals(typeB.getName().getFullyQualifiedName())) {
-                    instanceCount++;
-                }
+                SimpleType simpleType = (SimpleType) type;
+                org.eclipse.jdt.core.dom.ITypeBinding binding = simpleType.resolveBinding();
+                String typeName = binding.getQualifiedName();
+                ans.add(typeName);
             }
             return true;
         }
 
         @Override
         public boolean visit(SuperConstructorInvocation node) {
-            TypeDeclaration typeB = (TypeDeclaration) classB.types().get(0);
             IMethodBinding binding = node.resolveConstructorBinding();
             if (binding != null) {
                 String typeName = binding.getDeclaringClass().getQualifiedName();
-                if (typeName.equals(typeB.resolveBinding().getQualifiedName())) {
-                    instanceCount++;
-                }
+                ans.add(typeName);
+            } else {
+                System.out.println("instance binding is null");
             }
             return true;
         }
 
-        @Override
-        public boolean visit(VariableDeclarationStatement node) {
-            TypeDeclaration typeB = (TypeDeclaration) classB.types().get(0);
-            if (node.getType().resolveBinding() != null && typeB.resolveBinding() != null) {
-                if (node.getType().resolveBinding().getQualifiedName().equals(typeB.resolveBinding().getQualifiedName())) {
-                    variableCount++;
+        public List<String> getAns() {
+            return ans;
+        }
+
+    }
+
+
+    public IASTTranslationUnit generateASTFromC(File file) {
+        // 1. 读取源文件代码
+        String src = null;
+        CompilationUnit astRoot = null;
+        try {
+            src = FileUtils.readFileToString(file, "utf8");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        if (StringUtils.isBlank(src)) {
+            System.out.println("源文件为空");
+        }
+        FileContent fileContent = FileContent.create(file.getAbsolutePath(), src.toCharArray());
+        IncludeFileContentProvider emptyIncludes = IncludeFileContentProvider.getEmptyFilesProvider();
+        IScannerInfo scanInfo = new IScannerInfo() {
+            @Override
+            public HashMap<String, String> getDefinedSymbols() {
+                return new HashMap<>();
+            }
+
+            @Override
+            public String[] getIncludePaths() {
+                return new String[0];
+            }
+        };
+        IIndex index = null;
+        int options = ILanguage.OPTION_IS_SOURCE_UNIT;
+        IASTTranslationUnit translationUnit = null;
+        try {
+            translationUnit = GPPLanguage.getDefault().getASTTranslationUnit(fileContent, scanInfo, emptyIncludes, index, options, new DefaultLogService());
+        } catch (CoreException e) {
+            e.printStackTrace();
+        }
+        return translationUnit;
+    }
+
+    public void getEdgeForCPlus() {
+        if (fileGraphGenerator.getFileGraph().getEdges() == null) {
+            fileGraphGenerator.getFileGraph().setEdges(new ArrayList<FileEdge>());
+        }
+        fileEdgeList = fileGraphGenerator.getFileGraph().getEdges();
+        nodeMap = fileGraphGenerator.getFileGraph().getNodes();
+        List<IASTTranslationUnit> translationUnits = new ArrayList<>();
+        Map<String, FileNode> astNodeMap = new HashMap<>();
+
+        for (File file : fileGraphGenerator.getFileList()) {
+            String path = file.getAbsolutePath();
+            FileNode fileNode = nodeMap.get(path);
+            IASTTranslationUnit translationUnit = generateASTFromC(file);
+            translationUnits.add(translationUnit);
+
+            astNodeMap.put(file.getName(), fileNode);
+
+            IASTDeclaration[] declarations = translationUnit.getDeclarations();
+            for (IASTDeclaration declaration : declarations) {
+                if (declaration instanceof IASTSimpleDeclaration) {
+                    IASTDeclSpecifier declSpecifier = ((IASTSimpleDeclaration) declaration).getDeclSpecifier();
+                    if (declSpecifier instanceof CPPASTCompositeTypeSpecifier) {
+                        CPPASTCompositeTypeSpecifier compositeTypeSpecifier = (CPPASTCompositeTypeSpecifier) declSpecifier;
+                        String name = compositeTypeSpecifier.getName().toString();
+                        astNodeMap.put(name, fileNode);
+                    }
                 }
             }
 
-            return super.visit(node);
+            FunctionDeclareVisitor functionDeclareVisitor = new FunctionDeclareVisitor();
+            functionDeclareVisitor.shouldVisitDeclarations = true;
+            translationUnit.accept(functionDeclareVisitor);
+            List<String> functionList = functionDeclareVisitor.getFunctionList();
+            for (String function : functionList) {
+                astNodeMap.put(function, fileNode);
+            }
+
+        }
+        int size = translationUnits.size();
+        Map<Pair<FileNode, FileNode>, FileEdge> existEdge = new HashMap<Pair<FileNode, FileNode>, FileEdge>();
+        for (int i = 0; i < size; i++) {
+            IASTTranslationUnit translationUnit = translationUnits.get(i);
+            FileNode fromNode = nodeMap.get(fileGraphGenerator.getFileList().get(i).getAbsolutePath());
+
+            //判断继承关系
+            List<String> superClasses = getSuperClasses(translationUnit);
+            generateCPlusEdgeByType(superClasses, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+
+            //判断关联关系
+            List<String> associations = getAssociations(translationUnit);
+            generateCPlusEdgeByType(associations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+
+            //判断函数调用关系
+            List<String> methodCalls = getFunctionCalls(translationUnit);
+            generateCPlusEdgeByType(methodCalls, DependencyType.Call, fromNode, astNodeMap, existEdge);
+
+            //判断实例化关系
+            List<String> instances = getInstances(translationUnit);
+            generateCPlusEdgeByType(instances, DependencyType.Instantiation, fromNode, astNodeMap, existEdge);
+
+            //判断参数耦合关系
+            List<String> methodParameters = getFunctionParameters(translationUnit);
+            generateCPlusEdgeByType(methodParameters, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
+            //判断返回耦合关系
+            List<String> methodReturns = getFunctionReturns(translationUnit);
+            generateCPlusEdgeByType(methodReturns, DependencyType.Return, fromNode, astNodeMap, existEdge);
+
+            //判断变量声明耦合关系
+            List<String> variables = getVariableDeclarations(translationUnit);
+            generateCPlusEdgeByType(variables, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
+
+            //判断引用耦合关系
+            List<String> importClasses = getIncludes(translationUnit);
+            generateCPlusEdgeByType(importClasses, DependencyType.Import, fromNode, astNodeMap, existEdge);
+
+            //判断定义声明耦合
+            List<String> definitions = getFunctionDefinitions(translationUnit);
+            generateCPlusEdgeByType(definitions, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
         }
 
-        public int getMethodCount() {
-            return methodCount;
+    }
+
+    public List<String> getSuperClasses(IASTTranslationUnit tuA) {
+        SuperClassVisitor visitor = new SuperClassVisitor();
+        visitor.shouldVisitDeclarations = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class SuperClassVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public SuperClassVisitor() {
+            ans = new ArrayList<String>();
         }
 
-        public int getInstanceCount() {
-            return instanceCount;
+        @Override
+        public int visit(IASTDeclaration declaration) {
+            if (declaration instanceof IASTSimpleDeclaration) {
+                IASTSimpleDeclaration simpleDeclaration = (IASTSimpleDeclaration) declaration;
+                IASTDeclSpecifier declSpecifier = simpleDeclaration.getDeclSpecifier();
+                if (declSpecifier instanceof CPPASTCompositeTypeSpecifier) {
+                    CPPASTCompositeTypeSpecifier compositeTypeSpecifier = (CPPASTCompositeTypeSpecifier) declSpecifier;
+                    for (ICPPASTCompositeTypeSpecifier.ICPPASTBaseSpecifier IBaseSpecifier : compositeTypeSpecifier.getBaseSpecifiers()) {
+                        if (IBaseSpecifier instanceof CPPASTBaseSpecifier) {
+                            CPPASTBaseSpecifier baseSpecifier = (CPPASTBaseSpecifier) IBaseSpecifier;
+                            String baseSpecifierName = baseSpecifier.getNameSpecifier().toString();
+                            ans.add(baseSpecifierName);
+                        }
+                    }
+                }
+            }
+            return PROCESS_CONTINUE;
         }
 
-        public int getVariableCount() {
-            return variableCount;
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    public List<String> getAssociations(IASTTranslationUnit tuA) {
+        FieldsAndGlobalVisitor visitor = new FieldsAndGlobalVisitor();
+        visitor.shouldVisitDeclarations = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class FieldsAndGlobalVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public FieldsAndGlobalVisitor() {
+            ans = new ArrayList<String>();
+        }
+
+        public int visit(IASTDeclaration declaration) {
+            if (declaration instanceof IASTSimpleDeclaration) {
+                IASTSimpleDeclaration simpleDeclaration = (IASTSimpleDeclaration) declaration;
+                IASTDeclSpecifier declSpecifier = simpleDeclaration.getDeclSpecifier();
+                if (declSpecifier instanceof IASTNamedTypeSpecifier) {
+                    IASTNamedTypeSpecifier namedTypeSpecifier = (IASTNamedTypeSpecifier) declSpecifier;
+                    if (simpleDeclaration.getDeclarators().length != 0) {
+                        IASTDeclarator declarator = simpleDeclaration.getDeclarators()[0];
+                        if (declarator instanceof ICPPASTDeclarator) {
+                            ICPPASTDeclarator cppDeclarator = (ICPPASTDeclarator) declarator;
+                            org.eclipse.cdt.core.dom.ast.IBinding binding = cppDeclarator.getName().resolveBinding();
+                            if (binding instanceof IVariable) {
+                                IVariable variable = (IVariable) binding;
+                                try {
+                                    if (!(variable instanceof IField) && !(variable instanceof CPPVariable && ((CPPVariable) variable).isGloballyQualified())) {
+                                        return PROCESS_CONTINUE;
+                                    }
+                                } catch (DOMException e) {
+                                    e.printStackTrace();
+                                }
+                                ans.add(namedTypeSpecifier.getName().toString());
+                            }
+                        }
+                    }
+                }
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    public List<String> getFunctionCalls(IASTTranslationUnit tuA) {
+        FunctionCallVisitor visitor = new FunctionCallVisitor();
+        visitor.shouldVisitExpressions = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class FunctionCallVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public FunctionCallVisitor() {
+            ans = new ArrayList<String>();
+        }
+
+        @Override
+        public int visit(IASTExpression expression) {
+            if (expression instanceof IASTFunctionCallExpression) {
+                IASTFunctionCallExpression functionCall = (IASTFunctionCallExpression) expression;
+                IASTExpression functionNameExp = functionCall.getFunctionNameExpression();
+                if (functionNameExp instanceof IASTFieldReference) {
+                    IASTName name = ((IASTFieldReference) functionNameExp).getFieldName();
+                    ans.add(name.toString());
+                } else if (functionNameExp instanceof IASTIdExpression) {
+                    IASTName name = ((IASTIdExpression) functionNameExp).getName();
+                    ans.add(name.toString());
+                }
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    private class FunctionDeclareVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        private List<String> functionList;
+
+        public FunctionDeclareVisitor() {
+            functionList = new ArrayList<String>();
+        }
+
+        @Override
+        public int visit(IASTDeclaration declaration) {
+            if (declaration instanceof IASTSimpleDeclaration) {
+                if (((IASTSimpleDeclaration) declaration).getDeclarators().length != 0) {
+                    IASTDeclarator declarator = ((IASTSimpleDeclaration) declaration).getDeclarators()[0];
+                    if (declarator instanceof IASTFunctionDeclarator) {
+                        String parent = null;
+                        if (declaration.getParent() instanceof IASTCompositeTypeSpecifier) {
+                            IASTCompositeTypeSpecifier specifier = (IASTCompositeTypeSpecifier) declaration.getParent();
+                            parent = specifier.getName().toString();
+                        }
+                        IASTFunctionDeclarator functionDeclarator = (IASTFunctionDeclarator) declarator;
+                        IASTName functionName = functionDeclarator.getName();
+                        String fullName = parent == null ? functionName.toString() : parent + "::" + functionName.toString();
+                        functionList.add(fullName);
+                        functionList.add(functionName.toString());
+                    }
+                }
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getFunctionList() {
+            return functionList;
+        }
+    }
+
+    public List<String> getInstances(IASTTranslationUnit tuA) {
+        CInstanceVisitor visitor = new CInstanceVisitor();
+        visitor.shouldVisitExpressions = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class CInstanceVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public CInstanceVisitor() {
+            ans = new ArrayList<String>();
+        }
+
+        public int visit(IASTExpression expression) {
+            if (expression instanceof ICPPASTNewExpression) {
+                ICPPASTNewExpression newExpression = (ICPPASTNewExpression) expression;
+                IASTDeclSpecifier specifier = newExpression.getTypeId().getDeclSpecifier();
+                if (specifier instanceof IASTNamedTypeSpecifier) {
+                    IASTNamedTypeSpecifier namedTypeSpecifier = (IASTNamedTypeSpecifier) specifier;
+                    IASTName name = namedTypeSpecifier.getName();
+                    ans.add(name.toString());
+                }
+            }
+
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    public List<String> getFunctionParameters(IASTTranslationUnit tuA) {
+        FunctionParameterVisitor visitor = new FunctionParameterVisitor();
+        visitor.shouldVisitDeclarators = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class FunctionParameterVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public FunctionParameterVisitor() {
+            ans = new ArrayList<String>();
+        }
+
+        @Override
+        public int visit(IASTDeclarator declarator) {
+            if (declarator instanceof ICPPASTFunctionDeclarator) {
+                ICPPASTFunctionDeclarator functionDeclarator = (ICPPASTFunctionDeclarator) declarator;
+                IASTParameterDeclaration[] parameters = functionDeclarator.getParameters();
+                for (IASTParameterDeclaration parameter : parameters) {
+                    IASTDeclSpecifier declSpecifier = parameter.getDeclSpecifier();
+                    if (declSpecifier instanceof IASTNamedTypeSpecifier) {
+                        IASTNamedTypeSpecifier namedTypeSpecifier = (IASTNamedTypeSpecifier) declSpecifier;
+                        IASTName name = namedTypeSpecifier.getName();
+                        ans.add(name.toString());
+                    } else if (declSpecifier instanceof IASTElaboratedTypeSpecifier) {
+                        IASTElaboratedTypeSpecifier namedTypeSpecifier = (IASTElaboratedTypeSpecifier) declSpecifier;
+                        IASTName name = namedTypeSpecifier.getName();
+                        ans.add(name.toString());
+                    }
+                }
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    public List<String> getFunctionReturns(IASTTranslationUnit tuA) {
+        FunctionReturnVisitor visitor = new FunctionReturnVisitor();
+        visitor.shouldVisitDeclarations = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class FunctionReturnVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public FunctionReturnVisitor() {
+            ans = new ArrayList<String>();
+        }
+
+        @Override
+        public int visit(IASTDeclaration declaration) {
+            if (declaration instanceof IASTFunctionDefinition) {
+                IASTFunctionDefinition functionDefinition = (IASTFunctionDefinition) declaration;
+                IASTDeclSpecifier declSpecifier = functionDefinition.getDeclSpecifier();
+                if (declSpecifier instanceof ICPPASTNamedTypeSpecifier) {
+                    ICPPASTNamedTypeSpecifier namedTypeSpecifier = (ICPPASTNamedTypeSpecifier) declSpecifier;
+                    IASTName name = namedTypeSpecifier.getName();
+                    ans.add(name.toString());
+                } else if (declSpecifier instanceof IASTElaboratedTypeSpecifier) {
+                    IASTElaboratedTypeSpecifier namedTypeSpecifier = (IASTElaboratedTypeSpecifier) declSpecifier;
+                    IASTName name = namedTypeSpecifier.getName();
+                    ans.add(name.toString());
+                }
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    public List<String> getVariableDeclarations(IASTTranslationUnit tuA) {
+        CVariableVisitor visitor = new CVariableVisitor();
+        visitor.shouldVisitDeclarations = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class CVariableVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+
+
+        List<String> ans;
+
+        public CVariableVisitor() {
+
+            ans = new ArrayList<String>();
+        }
+
+        @Override
+        public int visit(IASTDeclaration declaration) {
+            if (declaration instanceof IASTSimpleDeclaration) {
+                IASTSimpleDeclaration simpleDeclaration = (IASTSimpleDeclaration) declaration;
+                IASTDeclSpecifier declSpecifier = simpleDeclaration.getDeclSpecifier();
+                if (declSpecifier instanceof IASTNamedTypeSpecifier) {
+                    IASTNamedTypeSpecifier namedTypeSpecifier = (IASTNamedTypeSpecifier) declSpecifier;
+                    if (simpleDeclaration.getDeclarators().length != 0) {
+                        IASTDeclarator declarator = simpleDeclaration.getDeclarators()[0];
+                        if (declarator instanceof ICPPASTDeclarator) {
+                            ICPPASTDeclarator cppDeclarator = (ICPPASTDeclarator) declarator;
+                            IBinding binding = cppDeclarator.getName().resolveBinding();
+                            if (binding instanceof IVariable) {
+                                IVariable variable = (IVariable) binding;
+                                try {
+                                    if ((variable instanceof IField) || (variable instanceof CPPVariable && ((CPPVariable) variable).isGloballyQualified())) {
+                                        return PROCESS_CONTINUE;
+                                    }
+                                } catch (DOMException e) {
+                                    e.printStackTrace();
+                                }
+                                ans.add(namedTypeSpecifier.getName().toString());
+                            }
+                        }
+                    }
+                }
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+
+    public List<String> getIncludes(IASTTranslationUnit tuA) {
+        IncludeDirectiveVisitor visitor = new IncludeDirectiveVisitor();
+        visitor.shouldVisitTranslationUnit = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class IncludeDirectiveVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public IncludeDirectiveVisitor() {
+            ans = new ArrayList<String>();
+        }
+
+        @Override
+        public int visit(IASTTranslationUnit tuA) {
+            IASTPreprocessorIncludeStatement[] includeStatements = tuA.getIncludeDirectives();
+
+            for (IASTPreprocessorIncludeStatement includeStatement : includeStatements) {
+                String includeName = includeStatement.getName().toString();
+                ans.add(includeName);
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
+        }
+    }
+
+    public List<String> getFunctionDefinitions(IASTTranslationUnit tuA) {
+        FunctionDefinitionVisitor visitor = new FunctionDefinitionVisitor();
+        visitor.shouldVisitDeclarations = true;
+        tuA.accept(visitor);
+        return visitor.getAns();
+    }
+
+    private class FunctionDefinitionVisitor extends org.eclipse.cdt.core.dom.ast.ASTVisitor {
+        List<String> ans;
+
+        public FunctionDefinitionVisitor() {
+            ans = new ArrayList<String>();
+        }
+
+        @Override
+        public int visit(IASTDeclaration declaration) {
+            if (declaration instanceof IASTFunctionDefinition) {
+                IASTFunctionDefinition definition = (IASTFunctionDefinition) declaration;
+                IASTDeclarator declarator = definition.getDeclarator();
+                IASTName name = declarator.getName();
+                ans.add(name.toString());
+            }
+            return PROCESS_CONTINUE;
+        }
+
+        public List<String> getAns() {
+            return ans;
         }
     }
 }

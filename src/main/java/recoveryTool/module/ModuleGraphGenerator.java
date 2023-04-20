@@ -1,5 +1,9 @@
 package recoveryTool.module;
 
+import guru.nidi.graphviz.engine.Format;
+import guru.nidi.graphviz.engine.Graphviz;
+import guru.nidi.graphviz.model.MutableGraph;
+import guru.nidi.graphviz.parse.Parser;
 import recoveryTool.extractor.graph.DependencyType;
 import recoveryTool.extractor.graph.FileEdge;
 import recoveryTool.extractor.graph.FileGraph;
@@ -8,7 +12,11 @@ import recoveryTool.module.graph.ModuleEdge;
 import recoveryTool.module.graph.ModuleGraph;
 import recoveryTool.module.graph.ModuleNode;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.*;
+
+import static recoveryTool.extractor.graph.FileGraph.JAVA;
 
 public class ModuleGraphGenerator {
 
@@ -29,6 +37,7 @@ public class ModuleGraphGenerator {
     private ModuleGraph moduleGraph = ModuleGraph.getInstance();
 
     public void generateModuleGraph() {
+        moduleGraph.setFileType(fileGraph.getFileType());
         //根据文件的目录将文件图聚类
         Map<String, List<FileNode>> dirMap = clusterByPath();
         for (String path : dirMap.keySet()) {
@@ -48,6 +57,14 @@ public class ModuleGraphGenerator {
             setDefaultName(moduleNode);
         }
 
+        File moduleGraphDot = null;
+        try {
+            moduleGraphDot = moduleGraph.generateDot();
+            MutableGraph moduleG = new Parser().read(moduleGraphDot);
+            Graphviz.fromGraph(moduleG).render(Format.PNG).toFile(new File("module.png"));
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     private void setDefaultName(ModuleNode moduleNode) {
@@ -58,7 +75,16 @@ public class ModuleGraphGenerator {
                 maxLineNode = FileNode;
             }
         }
-        moduleNode.setNodeName(maxLineNode.getNodeName());
+        String name = null;
+        int size = maxLineNode.getPath().size();
+        if (size < 2) {
+            name = maxLineNode.getRelativePath() + maxLineNode.getNodeName();
+        } else {
+            name = maxLineNode.getPath().get(size - 2) + "\\" + maxLineNode.getPath().get(size - 1) + "\\" + maxLineNode.getNodeName();
+        }
+
+        moduleNode.setNodeName(name);
+        System.out.println(name);
     }
 
     private Map<String, List<FileNode>> clusterByPath() {

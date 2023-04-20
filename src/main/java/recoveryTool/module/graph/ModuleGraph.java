@@ -9,6 +9,9 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.*;
 
+import static recoveryTool.extractor.graph.FileGraph.CPlus;
+import static recoveryTool.extractor.graph.FileGraph.JAVA;
+
 
 public class ModuleGraph {
     private ModuleGraph() {
@@ -28,7 +31,15 @@ public class ModuleGraph {
 
     private List<ModuleNode> nodes;
     private List<ModuleEdge> edges;
+    private int fileType;
 
+    public int getFileType() {
+        return fileType;
+    }
+
+    public void setFileType(int fileType) {
+        this.fileType = fileType;
+    }
 
     public List<ModuleNode> getNodes() {
         return nodes;
@@ -93,7 +104,7 @@ public class ModuleGraph {
         for (int i = 0; i < str.length(); i++) {
             char c = str.charAt(i);
 
-            if (c == '\\') {
+            if (c == '\\' || c == '-' || c == '_') {
                 capitalizeNext = true;
             } else if (capitalizeNext) {
                 sb.append(Character.toUpperCase(c));
@@ -101,7 +112,11 @@ public class ModuleGraph {
             } else if (c == ':') {
                 continue;
             } else if (c == '.') {
-                break;
+                if (fileType == JAVA) {
+                    break;
+                } else if (fileType == CPlus) {
+                    capitalizeNext = true;
+                }
             } else {
                 sb.append(c);
             }

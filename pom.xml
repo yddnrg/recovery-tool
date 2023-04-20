@@ -32,6 +32,12 @@
             <artifactId>org.eclipse.jdt.core</artifactId>
             <version>3.32.0</version>
         </dependency>
+        <!-- https://mvnrepository.com/artifact/com.diffplug.spotless/spotless-eclipse-cdt -->
+        <dependency>
+            <groupId>com.diffplug.spotless</groupId>
+            <artifactId>spotless-eclipse-cdt</artifactId>
+            <version>10.5.0</version>
+        </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
