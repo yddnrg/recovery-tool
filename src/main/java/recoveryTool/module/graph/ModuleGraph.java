@@ -33,6 +33,15 @@ public class ModuleGraph {
     private List<ModuleEdge> edges;
     private int fileType;
     private int KForClustering = -1;
+    private String systemName;
+
+    public String getSystemName() {
+        return systemName;
+    }
+
+    public void setSystemName(String systemName) {
+        this.systemName = systemName;
+    }
 
     public int getKForClustering() {
         return KForClustering;

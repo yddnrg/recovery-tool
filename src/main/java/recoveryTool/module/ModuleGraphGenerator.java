@@ -37,6 +37,7 @@ public class ModuleGraphGenerator {
     private ModuleGraph moduleGraph = ModuleGraph.getInstance();
 
     public void generateModuleGraph() {
+        moduleGraph.setSystemName(fileGraph.getSystemName());
         moduleGraph.setFileType(fileGraph.getFileType());
         moduleGraph.setKForClustering(fileGraph.getKForClustering());
         //根据文件的目录将文件图聚类

@@ -145,45 +145,45 @@ public class DependencyExtractor {
 
             //判断继承关系
             List<String> superClasses = getSuperClasses(compilationUnit);
-            generateJavaEdgeByType(superClasses, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(superClasses, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
 
             //判断实现关系
             List<String> implementations = getImplementations(compilationUnit);
-            generateJavaEdgeByType(implementations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(implementations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
 
             //判断关联关系
             List<String> associations = getAssociations(compilationUnit);
-            generateJavaEdgeByType(associations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(associations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
 
             //判断函数调用关系
             List<String> methodCalls = getMethodCalls(compilationUnit);
-            generateJavaEdgeByType(methodCalls, DependencyType.Call, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(methodCalls, DependencyType.Call, fromNode, astNodeMap, existEdge);
 
             //判断实例化关系
             List<String> instances = getInstances(compilationUnit);
-            generateJavaEdgeByType(instances, DependencyType.Instantiation, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(instances, DependencyType.Instantiation, fromNode, astNodeMap, existEdge);
 
             //判断参数耦合关系
             List<String> methodParameters = getMethodParameters(compilationUnit);
-            generateJavaEdgeByType(methodParameters, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(methodParameters, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
             //判断返回耦合关系
             List<String> methodReturns = getMethodReturns(compilationUnit);
-            generateJavaEdgeByType(methodReturns, DependencyType.Return, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(methodReturns, DependencyType.Return, fromNode, astNodeMap, existEdge);
 
             //判断变量声明耦合关系
             List<String> variables = getVariables(compilationUnit);
-            generateJavaEdgeByType(variables, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(variables, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
 
             //判断引用耦合关系
             List<String> importClasses = getImportClasses(compilationUnit);
-            generateJavaEdgeByType(importClasses, DependencyType.Import, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(importClasses, DependencyType.Import, fromNode, astNodeMap, existEdge);
 
         }
 
 
     }
 
-    private void generateJavaEdgeByType(List<String> dependencies, DependencyType type, FileNode fromNode, Map<String, FileNode> astNodeMap, Map<Pair<FileNode, FileNode>, FileEdge> existEdge) {
+    private void generateEdgeByType(List<String> dependencies, DependencyType type, FileNode fromNode, Map<String, FileNode> astNodeMap, Map<Pair<FileNode, FileNode>, FileEdge> existEdge) {
         for (String dependency : dependencies) {
             FileNode toNode = astNodeMap.get(dependency);
             if (toNode != null && !fromNode.equals(toNode)) {
@@ -210,37 +210,6 @@ public class DependencyExtractor {
                         map.put(type, 1);
                     }
                 }
-            }
-        }
-    }
-
-    private void generateCPlusEdgeByType(List<String> dependencies, DependencyType type, FileNode fromNode, Map<String, FileNode> astNodeMap, Map<Pair<FileNode, FileNode>, FileEdge> existEdge) {
-        for (String dependency : dependencies) {
-            FileNode toNode = astNodeMap.get(dependency);
-            if (toNode != null) {
-                Pair<FileNode, FileNode> twoPoint = new Pair<FileNode, FileNode>(fromNode, toNode);
-                FileEdge fileEdge = existEdge.get(twoPoint);
-                if (fileEdge == null) {
-                    fileEdge = new FileEdge();
-                    Map<DependencyType, Integer> map = new HashMap<DependencyType, Integer>();
-                    map.put(type, 1);
-                    fileEdge.setFromNode(fromNode);
-                    fileEdge.setToNode(toNode);
-                    fileEdge.setType(map);
-                    fileEdgeList.add(fileEdge);
-                    existEdge.put(twoPoint, fileEdge);
-                } else {
-                    Map<DependencyType, Integer> map = fileEdge.getType();
-                    Integer count = map.get(type);
-                    if (count != null) {
-                        count++;
-                        map.put(type, count);
-                    } else {
-                        map.put(type, 1);
-                    }
-                }
-                fromNode.getOutFileEdges().add(fileEdge);
-                toNode.getInFileEdges().add(fileEdge);
             }
         }
     }
@@ -693,38 +662,38 @@ public class DependencyExtractor {
 
             //判断继承关系
             List<String> superClasses = getSuperClasses(translationUnit);
-            generateCPlusEdgeByType(superClasses, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(superClasses, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
 
             //判断关联关系
             List<String> associations = getAssociations(translationUnit);
-            generateCPlusEdgeByType(associations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(associations, DependencyType.OtherAssociation, fromNode, astNodeMap, existEdge);
 
             //判断函数调用关系
             List<String> methodCalls = getFunctionCalls(translationUnit);
-            generateCPlusEdgeByType(methodCalls, DependencyType.Call, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(methodCalls, DependencyType.Call, fromNode, astNodeMap, existEdge);
 
             //判断实例化关系
             List<String> instances = getInstances(translationUnit);
-            generateCPlusEdgeByType(instances, DependencyType.Instantiation, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(instances, DependencyType.Instantiation, fromNode, astNodeMap, existEdge);
 
             //判断参数耦合关系
             List<String> methodParameters = getFunctionParameters(translationUnit);
-            generateCPlusEdgeByType(methodParameters, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(methodParameters, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
             //判断返回耦合关系
             List<String> methodReturns = getFunctionReturns(translationUnit);
-            generateCPlusEdgeByType(methodReturns, DependencyType.Return, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(methodReturns, DependencyType.Return, fromNode, astNodeMap, existEdge);
 
             //判断变量声明耦合关系
             List<String> variables = getVariableDeclarations(translationUnit);
-            generateCPlusEdgeByType(variables, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(variables, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
 
             //判断引用耦合关系
             List<String> importClasses = getIncludes(translationUnit);
-            generateCPlusEdgeByType(importClasses, DependencyType.Import, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(importClasses, DependencyType.Import, fromNode, astNodeMap, existEdge);
 
             //判断定义声明耦合
             List<String> definitions = getFunctionDefinitions(translationUnit);
-            generateCPlusEdgeByType(definitions, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
+            generateEdgeByType(definitions, DependencyType.DeclarationType, fromNode, astNodeMap, existEdge);
         }
 
     }

@@ -43,6 +43,15 @@ public class ComponentGraph {
     private List<ComponentEdge> edges;
     private int fileType;
     private int KForClustering = -1;
+    private String systemName;
+
+    public String getSystemName() {
+        return systemName;
+    }
+
+    public void setSystemName(String systemName) {
+        this.systemName = systemName;
+    }
 
     public int getKForClustering() {
         return KForClustering;
@@ -152,11 +161,11 @@ public class ComponentGraph {
         this.sortNodeForPreprocess();
         double tot = 0, avg = 0;
         for (ComponentNode node : this.nodes) {
-            tot += node.getInOutWeight();
+            tot += node.getWeightForPreprocess();
         }
         avg = tot / this.nodes.size();
         int end = 0;
-        for (end = 0; this.nodes.get(end).getInOutWeight() > avg * 2; end++) ;
+        for (end = 0; this.nodes.get(end).getWeightForPreprocess() > avg * 2.5; end++) ;
 
 
         return new ArrayList(this.nodes.subList(0, end));

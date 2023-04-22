@@ -44,6 +44,7 @@ public class ComponentGraphGenerator {
     private ComponentGraph componentGraph = ComponentGraph.getInstance();
 
     public void generateComponentGraph() {
+        componentGraph.setSystemName(moduleGraph.getSystemName());
         componentGraph.setFileType(moduleGraph.getFileType());
         componentGraph.setKForClustering(moduleGraph.getKForClustering());
         moduleGraph.sortNode();
@@ -58,6 +59,15 @@ public class ComponentGraphGenerator {
         }
 
         preprocess();
+
+        File componentGraphDot = null;
+        try {
+            componentGraphDot = componentGraph.generateDot();
+            MutableGraph componentG = new Parser().read(componentGraphDot);
+            Graphviz.fromGraph(componentG).render(Format.PNG).toFile(new File("moduleAfterPreprocess.png"));
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
 
         Map<Integer, List<ComponentNode>> clusters = new HashMap<>();
         int[] labels = spectralCluster();
@@ -86,13 +96,13 @@ public class ComponentGraphGenerator {
             nameSet.add(name);
         }
 
-        File componentGraphDot = null;
+
         try {
             componentGraphDot = componentGraph.generateDot();
             MutableGraph componentG = new Parser().read(componentGraphDot);
             Graphviz.fromGraph(componentG).render(Format.PNG).toFile(new File("component.png"));
 
-            componentGraph.generateXML("recoveryTool", "recoveryTool.xml");
+            componentGraph.generateXML(componentGraph.getSystemName(), componentGraph.getSystemName() + ".xml");
         } catch (IOException e) {
             e.printStackTrace();
         }
