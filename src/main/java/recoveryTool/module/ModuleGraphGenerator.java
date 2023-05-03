@@ -12,11 +12,11 @@ import recoveryTool.module.graph.ModuleEdge;
 import recoveryTool.module.graph.ModuleGraph;
 import recoveryTool.module.graph.ModuleNode;
 
+import java.beans.JavaBean;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
 
-import static recoveryTool.extractor.graph.FileGraph.JAVA;
 
 public class ModuleGraphGenerator {
 
@@ -43,7 +43,7 @@ public class ModuleGraphGenerator {
         //根据文件的目录将文件图聚类
         Map<String, List<FileNode>> dirMap = clusterByPath();
         for (String path : dirMap.keySet()) {
-            ModuleNode moduleNode = mergeFileNode(dirMap.get(path));
+            ModuleNode moduleNode = createModuleByFileList(dirMap.get(path));
             moduleNode.setFullPath(path);
             moduleGraph.getNodes().add(moduleNode);
         }
@@ -63,7 +63,7 @@ public class ModuleGraphGenerator {
         try {
             moduleGraphDot = moduleGraph.generateDot();
             MutableGraph moduleG = new Parser().read(moduleGraphDot);
-            Graphviz.fromGraph(moduleG).render(Format.PNG).toFile(new File("module.png"));
+            Graphviz.fromGraph(moduleG).render(Format.SVG).toFile(new File("module.svg"));
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -140,7 +140,7 @@ public class ModuleGraphGenerator {
         return parentMap;
     }
 
-    private ModuleNode mergeFileNode(List<FileNode> fileNodeList) {
+    private ModuleNode createModuleByFileList(List<FileNode> fileNodeList) {
         ModuleNode moduleNode = new ModuleNode();
         moduleNode.setIncludedFiles(fileNodeList);
         moduleNode.setPath(fileNodeList.get(0).getPath());
@@ -227,7 +227,7 @@ public class ModuleGraphGenerator {
         }
         //聚合极大联通子图为新模块
         for (List<FileNode> subgraph : subgraphList) {
-            ModuleNode newModuleNode = mergeFileNode(subgraph);
+            ModuleNode newModuleNode = createModuleByFileList(subgraph);
             newModuleNode.setFullPath(subgraph.get(0).getAbsolutePath());
             newModuleNode.setNodeName(name + num);
             num++;
@@ -239,15 +239,20 @@ public class ModuleGraphGenerator {
     private List<List<FileNode>> getConnectedNodes(List<FileNode> includedFiles) {
         Set<FileNode> visited = new HashSet<FileNode>();
         List<List<FileNode>> components = new LinkedList<List<FileNode>>();
-
+        List<FileNode> singleNodes = new LinkedList<FileNode>();
         for (FileNode node : includedFiles) {
             if (!visited.contains(node)) {
                 List<FileNode> component = new LinkedList<FileNode>();
                 dfs(node, visited, component, includedFiles);
-                if (!component.isEmpty()) {
+                if (!component.isEmpty() && component.size() >= 2) {
                     components.add(component);
+                } else if (!component.isEmpty()) {
+                    singleNodes.add(component.get(0));
                 }
             }
+        }
+        if (!singleNodes.isEmpty()) {
+            components.add(singleNodes);
         }
 
         return components;

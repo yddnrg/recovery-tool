@@ -110,28 +110,26 @@ public class DependencyExtractor {
             CompilationUnit compilationUnit = generateASTFromJava(file, folderPath, compilePath);
             compilationUnits.add(compilationUnit);
             if (compilationUnit.types().size() != 0) {
-                if (compilationUnit.types().get(0) instanceof TypeDeclaration) {
-                    TypeDeclaration[] typeDeclarations = (TypeDeclaration[]) compilationUnit.types().toArray(new TypeDeclaration[0]);
-                    for (TypeDeclaration typeDeclaration : typeDeclarations) {
+                for (Object obj : compilationUnit.types())
+                    if (obj instanceof TypeDeclaration) {
+                        TypeDeclaration typeDeclaration = (TypeDeclaration) obj;
                         ITypeBinding typeBinding = typeDeclaration.resolveBinding();
                         String name = typeBinding.getQualifiedName();
                         astNodeMap.put(name, fileNode);
-                    }
-                } else if (compilationUnit.types().get(0) instanceof EnumDeclaration) {
-                    EnumDeclaration[] enumDeclarations = (EnumDeclaration[]) compilationUnit.types().toArray(new EnumDeclaration[0]);
-                    for (EnumDeclaration enumDeclaration : enumDeclarations) {
+
+                    } else if (obj instanceof EnumDeclaration) {
+                        EnumDeclaration enumDeclaration = (EnumDeclaration) obj;
                         ITypeBinding typeBinding = enumDeclaration.resolveBinding();
                         String name = typeBinding.getQualifiedName();
                         astNodeMap.put(name, fileNode);
-                    }
-                } else if (compilationUnit.types().get(0) instanceof AnnotationTypeDeclaration) {
-                    AnnotationTypeDeclaration[] annotationTypeDeclarations = (AnnotationTypeDeclaration[]) compilationUnit.types().toArray(new AnnotationTypeDeclaration[0]);
-                    for (AnnotationTypeDeclaration annotationTypeDeclaration : annotationTypeDeclarations) {
+
+                    } else if (obj instanceof AnnotationTypeDeclaration) {
+                        AnnotationTypeDeclaration annotationTypeDeclaration = (AnnotationTypeDeclaration) obj;
                         ITypeBinding typeBinding = annotationTypeDeclaration.resolveBinding();
                         String name = typeBinding.getQualifiedName();
                         astNodeMap.put(name, fileNode);
+
                     }
-                }
             }
         }
         int size = compilationUnits.size();
@@ -166,9 +164,14 @@ public class DependencyExtractor {
             //判断参数耦合关系
             List<String> methodParameters = getMethodParameters(compilationUnit);
             generateEdgeByType(methodParameters, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
+
             //判断返回耦合关系
             List<String> methodReturns = getMethodReturns(compilationUnit);
             generateEdgeByType(methodReturns, DependencyType.Return, fromNode, astNodeMap, existEdge);
+
+            //判断函数注解关系
+            List<String> methodAnnotations = getMethodAnnotations(compilationUnit);
+            generateEdgeByType(methodAnnotations, DependencyType.Parameter, fromNode, astNodeMap, existEdge);
 
             //判断变量声明耦合关系
             List<String> variables = getVariables(compilationUnit);
@@ -223,23 +226,20 @@ public class DependencyExtractor {
     private List<String> getSuperClasses(CompilationUnit classA) {
         List<String> ans = new ArrayList<String>();
         // 获取TypeDeclaration
-        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
-            return ans;
-        }
-        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
+        for (Object obj : classA.types()) {
+            if (obj instanceof TypeDeclaration) {
+                TypeDeclaration typeA = (TypeDeclaration) obj;
+                Type superClass = typeA.getSuperclassType();
+                if (superClass != null) {
+                    ITypeBinding typeBinding = superClass.resolveBinding();
+                    if (typeBinding != null) {
+                        String superClassName = typeBinding.getQualifiedName();
+                        ans.add(superClassName);
+                    } else {
+                        System.out.println("superClass binding is null");
+                    }
 
-        // 遍历所有的类声明
-        for (TypeDeclaration typeA : typesA) {
-            Type superClass = typeA.getSuperclassType();
-            if (superClass != null) {
-                ITypeBinding typeBinding = superClass.resolveBinding();
-                if (typeBinding != null) {
-                    String superClassName = typeBinding.getQualifiedName();
-                    ans.add(superClassName);
-                } else {
-                    System.out.println("superClass binding is null");
                 }
-
             }
         }
         return ans;
@@ -254,33 +254,46 @@ public class DependencyExtractor {
     private List<String> getImplementations(CompilationUnit classA) {
         List<String> ans = new ArrayList<String>();
         // 获取TypeDeclaration
-        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
-            return ans;
-        }
-        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
+        for (Object obj : classA.types()) {
+            if (obj instanceof TypeDeclaration) {
+                TypeDeclaration typeA = (TypeDeclaration) obj;
+                if (typeA != null) {
+                    // 遍历A的接口
+                    for (Object interfaceType : typeA.superInterfaceTypes()) {
+                        if (interfaceType instanceof TypeDeclaration) {
+                            TypeDeclaration interfaceTypeDeclaration = (TypeDeclaration) interfaceType;
+                            ITypeBinding typeBinding = interfaceTypeDeclaration.resolveBinding();
+                            if (typeBinding != null) {
+                                ans.add(typeBinding.getQualifiedName());
+                            } else {
+                                System.out.println("implementation binding is null");
+                            }
 
-        // 遍历所有的类声明
-        for (TypeDeclaration typeA : typesA) {
-            if (typeA != null) {
-                // 遍历A的接口
-                for (Object interfaceType : typeA.superInterfaceTypes()) {
-                    if (interfaceType instanceof TypeDeclaration) {
-                        TypeDeclaration interfaceTypeDeclaration = (TypeDeclaration) interfaceType;
-                        ITypeBinding typeBinding = interfaceTypeDeclaration.resolveBinding();
-                        if (typeBinding != null) {
-                            ans.add(typeBinding.getQualifiedName());
-                        } else {
-                            System.out.println("implementation binding is null");
+                        } else if (interfaceType instanceof SimpleType) {
+                            SimpleType interfaceTypeDeclaration = (SimpleType) interfaceType;
+                            ITypeBinding typeBinding = interfaceTypeDeclaration.resolveBinding();
+                            if (typeBinding != null) {
+                                ans.add(typeBinding.getQualifiedName());
+                            } else {
+                                System.out.println("implementation binding is null");
+                            }
                         }
-
-                    } else if (interfaceType instanceof SimpleType) {
-                        SimpleType interfaceTypeDeclaration = (SimpleType) interfaceType;
-                        ITypeBinding typeBinding = interfaceTypeDeclaration.resolveBinding();
-                        if (typeBinding != null) {
-                            ans.add(typeBinding.getQualifiedName());
-                        } else {
-                            System.out.println("implementation binding is null");
+                    }
+                    for (Object modifier : typeA.modifiers()) {
+                        if (modifier instanceof MarkerAnnotation) {
+                            MarkerAnnotation annotation = (MarkerAnnotation) modifier;
+                            org.eclipse.jdt.core.dom.ITypeBinding binding = annotation.resolveTypeBinding();
+                            ans.add(binding.getQualifiedName());
                         }
+                    }
+                }
+            } else if (obj instanceof AnnotationTypeDeclaration) {
+                AnnotationTypeDeclaration typeA = (AnnotationTypeDeclaration) obj;
+                for (Object modifier : typeA.modifiers()) {
+                    if (modifier instanceof MarkerAnnotation) {
+                        MarkerAnnotation annotation = (MarkerAnnotation) modifier;
+                        org.eclipse.jdt.core.dom.ITypeBinding binding = annotation.resolveTypeBinding();
+                        ans.add(binding.getQualifiedName());
                     }
                 }
             }
@@ -316,18 +329,23 @@ public class DependencyExtractor {
     private List<String> getAssociations(CompilationUnit classA) {
         List<String> ans = new ArrayList<String>();
         // 获取TypeDeclaration
-        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
-            return ans;
-        }
-        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
-
-        // 遍历所有的类声明
-        for (TypeDeclaration typeA : typesA) {
-            // 获取A中的所有FieldDeclaration
-            FieldDeclaration[] aFields = typeA.getFields();
-            for (FieldDeclaration aField : aFields) {
-                // 获取FieldDeclaration的类型信息
-                dfs(aField.getType(), 0, ans);
+        for (Object obj : classA.types()) {
+            if (obj instanceof TypeDeclaration) {
+                TypeDeclaration typeA = (TypeDeclaration) obj;
+                FieldDeclaration[] aFields = typeA.getFields();
+                for (FieldDeclaration aField : aFields) {
+                    // 获取FieldDeclaration的类型信息
+                    dfs(aField.getType(), 0, ans);
+                }
+            } else if (obj instanceof AnnotationTypeDeclaration) {
+                AnnotationTypeDeclaration typeA = (AnnotationTypeDeclaration) obj;
+                for (Object element : typeA.bodyDeclarations()) {
+                    if (element instanceof AnnotationTypeMemberDeclaration) {
+                        AnnotationTypeMemberDeclaration memberDeclaration = (AnnotationTypeMemberDeclaration) element;
+                        ITypeBinding binding = memberDeclaration.getType().resolveBinding();
+                        ans.add(binding.getQualifiedName());
+                    }
+                }
             }
         }
         return ans;
@@ -360,22 +378,21 @@ public class DependencyExtractor {
     private List<String> getMethodParameters(CompilationUnit classA) {
         List<String> ans = new ArrayList<String>();
         // 获取TypeDeclaration
-        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
-            return ans;
-        }
-        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
 
-        for (TypeDeclaration aType : typesA) {
-            MethodDeclaration[] methods = aType.getMethods();
-            for (MethodDeclaration method : methods) {
-                if (method.parameters() != null) {
-                    for (Object parameter : method.parameters()) {
-                        if (parameter instanceof SingleVariableDeclaration) {
-                            SingleVariableDeclaration var = (SingleVariableDeclaration) parameter;
-                            if (var.getType().resolveBinding() != null) {
-                                ans.add(var.getType().resolveBinding().getQualifiedName());
-                            } else {
-                                System.out.println("param binding is null");
+        for (Object obj : classA.types()) {
+            if (obj instanceof TypeDeclaration) {
+                TypeDeclaration typeA = (TypeDeclaration) obj;
+                MethodDeclaration[] methods = typeA.getMethods();
+                for (MethodDeclaration method : methods) {
+                    if (method.parameters() != null) {
+                        for (Object parameter : method.parameters()) {
+                            if (parameter instanceof SingleVariableDeclaration) {
+                                SingleVariableDeclaration var = (SingleVariableDeclaration) parameter;
+                                if (var.getType().resolveBinding() != null) {
+                                    ans.add(var.getType().resolveBinding().getQualifiedName());
+                                } else {
+                                    System.out.println("param binding is null");
+                                }
                             }
                         }
                     }
@@ -394,21 +411,43 @@ public class DependencyExtractor {
     private List<String> getMethodReturns(CompilationUnit classA) {
         List<String> ans = new ArrayList<String>();
         // 获取TypeDeclaration
-        if (classA.types().size() == 0 || !(classA.types().get(0) instanceof TypeDeclaration)) {
-            return ans;
-        }
-        TypeDeclaration[] typesA = (TypeDeclaration[]) classA.types().toArray(new TypeDeclaration[0]);
 
-        for (TypeDeclaration aType : typesA) {
-            MethodDeclaration[] methods = aType.getMethods();
-            for (MethodDeclaration method : methods) {
-                if (method.getReturnType2() != null && method.getReturnType2().resolveBinding() != null) {
-                    ans.add(method.getReturnType2().resolveBinding().getQualifiedName());
-                } else if (method.getReturnType2() != null && method.getReturnType2().resolveBinding() == null) {
-                    System.out.println("return binding is null");
+        for (Object obj : classA.types()) {
+            if (obj instanceof TypeDeclaration) {
+                TypeDeclaration typeA = (TypeDeclaration) obj;
+                MethodDeclaration[] methods = typeA.getMethods();
+                for (MethodDeclaration method : methods) {
+                    if (method.getReturnType2() != null && method.getReturnType2().resolveBinding() != null) {
+                        ans.add(method.getReturnType2().resolveBinding().getQualifiedName());
+                    } else if (method.getReturnType2() != null && method.getReturnType2().resolveBinding() == null) {
+                        System.out.println("return binding is null");
+                    }
                 }
             }
         }
+        return ans;
+    }
+
+    private List<String> getMethodAnnotations(CompilationUnit classA) {
+        List<String> ans = new ArrayList<String>();
+        // 获取TypeDeclaration
+
+        for (Object obj : classA.types()) {
+            if (obj instanceof TypeDeclaration) {
+                TypeDeclaration typeA = (TypeDeclaration) obj;
+                MethodDeclaration[] methods = typeA.getMethods();
+                for (MethodDeclaration method : methods) {
+                    for (Object modifier : method.modifiers()) {
+                        if (modifier instanceof NormalAnnotation) {
+                            NormalAnnotation annotation = (NormalAnnotation) modifier;
+                            org.eclipse.jdt.core.dom.ITypeBinding binding = annotation.resolveTypeBinding();
+                            ans.add(binding.getQualifiedName());
+                        }
+                    }
+                }
+            }
+        }
+
         return ans;
     }
 

@@ -22,6 +22,13 @@ public class ComponentEdge {
         this.weight = weight;
     }
 
+    public ComponentEdge(ComponentEdge componentEdge) {
+        this.weight = componentEdge.weight;
+        this.fromComponentNode = componentEdge.fromComponentNode;
+        this.toComponentNode = componentEdge.toComponentNode;
+        this.type = componentEdge.type;
+    }
+
     public void setWeight(double weight) {
         this.weight = weight;
     }

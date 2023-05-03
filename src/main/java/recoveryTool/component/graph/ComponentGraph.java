@@ -22,11 +22,48 @@ import static recoveryTool.extractor.graph.FileGraph.CPlus;
 import static recoveryTool.extractor.graph.FileGraph.JAVA;
 
 public class ComponentGraph {
-    private boolean hasGetWeightForPreprocess = false;
-
     private ComponentGraph() {
         this.nodes = new LinkedList<ComponentNode>();
         this.edges = new LinkedList<ComponentEdge>();
+    }
+
+    private ComponentGraph(ComponentGraph componentGraph) {
+        List<ComponentNode> newNodes = new LinkedList<ComponentNode>();
+        List<ComponentEdge> newEdges = new LinkedList<ComponentEdge>();
+        for (ComponentNode node : componentGraph.getNodes()) {
+            newNodes.add(new ComponentNode(node));
+        }
+        for (ComponentEdge edge : componentGraph.getEdges()) {
+            newEdges.add(new ComponentEdge(edge));
+        }
+        for (ComponentNode newNode : newNodes) {
+            List<ComponentEdge> newInEdges = new ArrayList<ComponentEdge>();
+            List<ComponentEdge> newOutEdges = new ArrayList<ComponentEdge>();
+            for (ComponentEdge oldInEdge : newNode.getInComponentEdges()) {
+                int id = componentGraph.getEdges().indexOf(oldInEdge);
+                ComponentEdge newEdge = newEdges.get(id);
+                newInEdges.add(newEdge);
+            }
+            for (ComponentEdge oldOutEdge : newNode.getOutComponentEdges()) {
+                int id = componentGraph.getEdges().indexOf(oldOutEdge);
+                ComponentEdge newEdge = newEdges.get(id);
+                newOutEdges.add(newEdge);
+            }
+            newNode.setInComponentEdges(newInEdges);
+            newNode.setOutComponentEdges(newOutEdges);
+        }
+        for (ComponentEdge newEdge : newEdges) {
+            int inId = componentGraph.getNodes().indexOf(newEdge.getFromComponentNode());
+            int outId = componentGraph.getNodes().indexOf(newEdge.getToComponentNode());
+            newEdge.setFromComponentNode(newNodes.get(inId));
+            newEdge.setToComponentNode(newNodes.get(outId));
+        }
+        this.nodes = newNodes;
+        this.edges = newEdges;
+        this.hasGetWeightForPreprocess = componentGraph.hasGetWeightForPreprocess;
+        this.fileType = componentGraph.fileType;
+        this.KForClustering = componentGraph.getKForClustering();
+        this.systemName = componentGraph.getSystemName();
     }
 
     private static ComponentGraph componentGraph = null;
@@ -39,11 +76,33 @@ public class ComponentGraph {
         return componentGraph;
     }
 
+    //静态工厂方法
+    public static ComponentGraph copy() {
+        if (componentGraph != null) {
+            return new ComponentGraph(componentGraph);
+        }
+        return null;
+    }
+
     private List<ComponentNode> nodes;
     private List<ComponentEdge> edges;
     private int fileType;
     private int KForClustering = -1;
     private String systemName;
+    private boolean hasGetWeightForPreprocess = false;
+    private int totalLines = -1;
+
+    public int getTotalLines() {
+        if (totalLines < 0) {
+            int tot = 0;
+            for (ComponentNode node : nodes) {
+                tot += node.getValidLine();
+            }
+            totalLines = tot;
+        }
+
+        return totalLines;
+    }
 
     public String getSystemName() {
         return systemName;
@@ -92,8 +151,29 @@ public class ComponentGraph {
         return null;
     }
 
+    public File generateRSF(String fileName) {
+        String rsfString = "";
+        for (ComponentNode componentNode : this.nodes) {
+            String componentName = componentNode.getNodeName();
+            List<FileNode> includedFiles = componentNode.getIncludedFiles();
+            for (FileNode fileNode : includedFiles) {
+                rsfString += "contain " + componentName + " " + fileNode.getNodeName() + "\n";
+            }
+        }
 
-    public File generateDot() {
+        try {
+            File file = new File(fileName);
+            FileWriter fileWriter = new FileWriter(file);
+            fileWriter.write(rsfString);
+            fileWriter.close();
+            return file;
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    public File generateDot(String fileName) {
         // 生成dot语言格式的字符串
         String dotString = "digraph G {\n";
 
@@ -114,7 +194,7 @@ public class ComponentGraph {
 
         // 写入.dot文件
         try {
-            File file = new File("componentGraph.dot");
+            File file = new File(fileName);
             FileWriter fileWriter = new FileWriter(file);
             fileWriter.write(dotString);
             fileWriter.close();
@@ -165,18 +245,18 @@ public class ComponentGraph {
         }
         avg = tot / this.nodes.size();
         int end = 0;
-        for (end = 0; this.nodes.get(end).getWeightForPreprocess() > avg * 2.5; end++) ;
+        for (end = 0; end < this.nodes.size() && this.nodes.get(end).getWeightForClustering() > avg * 3; end++) ;
 
 
         return new ArrayList(this.nodes.subList(0, end));
     }
 
-    public void sortNodeForCluster() {
+    public void sortNodeForPreprocess() {
         this.nodes.sort(new Comparator() {
             @Override
             public int compare(Object o1, Object o2) {
                 ComponentNode node1 = (ComponentNode) o1, node2 = (ComponentNode) o2;
-                BigDecimal edgeNum1 = BigDecimal.valueOf(node1.getInOutWeight()), edgeNum2 = BigDecimal.valueOf(node2.getInOutWeight());
+                BigDecimal edgeNum1 = BigDecimal.valueOf(node1.getWeightForPreprocess()), edgeNum2 = BigDecimal.valueOf(node2.getWeightForPreprocess());
 
                 if (edgeNum1.compareTo(edgeNum2) == 0) {
                     if (node1.getValidLine() == node2.getValidLine()) {
@@ -189,39 +269,38 @@ public class ComponentGraph {
         });
     }
 
-    private void getWeightForPreprocess() {
+    private void getWeightForClustering() {
         double avgValidLine = 0, avgEdgeNum = 0, varValidLine = 0, varEdgeNum = 0;
         int n = this.nodes.size();
         for (ComponentNode componentNode : this.nodes) {
             avgValidLine += componentNode.getValidLine();
-            avgEdgeNum += componentNode.getInOutWeight();
+            avgEdgeNum += componentNode.getWeightForPreprocess();
         }
         avgValidLine /= n;
         avgEdgeNum /= n;
         for (ComponentNode componentNode : this.nodes) {
             varValidLine += Math.pow((componentNode.getValidLine() - avgValidLine), 2);
-            varEdgeNum += Math.pow((componentNode.getInOutWeight() - avgEdgeNum), 2);
+            varEdgeNum += Math.pow((componentNode.getWeightForPreprocess() - avgEdgeNum), 2);
         }
         varValidLine = Math.sqrt(varValidLine / n);
         varEdgeNum = Math.sqrt(varEdgeNum / n);
 
         for (ComponentNode componentNode : this.nodes) {
-            double normalValidLine = (componentNode.getValidLine() - avgValidLine) / varValidLine, normalEdgeNum = (componentNode.getInOutWeight() - avgEdgeNum) / varEdgeNum;
-            componentNode.setWeightForPreprocess((normalValidLine + normalEdgeNum));
+            double normalValidLine = (componentNode.getValidLine() - avgValidLine) / varValidLine, normalEdgeNum = (componentNode.getWeightForPreprocess() - avgEdgeNum) / varEdgeNum;
+            componentNode.setWeightForClustering((normalValidLine + normalEdgeNum));
         }
 
         this.hasGetWeightForPreprocess = true;
     }
 
-    public void sortNodeForPreprocess() {
-        if (!this.hasGetWeightForPreprocess) {
-            getWeightForPreprocess();
-        }
+    public void sortNodeForClustering() {
+        getWeightForClustering();
+
         this.nodes.sort(new Comparator() {
             @Override
             public int compare(Object o1, Object o2) {
                 ComponentNode node1 = (ComponentNode) o1, node2 = (ComponentNode) o2;
-                BigDecimal edgeNum1 = BigDecimal.valueOf(node1.getWeightForPreprocess()), edgeNum2 = BigDecimal.valueOf(node2.getWeightForPreprocess());
+                BigDecimal edgeNum1 = BigDecimal.valueOf(node1.getWeightForClustering()), edgeNum2 = BigDecimal.valueOf(node2.getWeightForClustering());
 
                 if (edgeNum1.compareTo(edgeNum2) == 0) {
                     return 0;
@@ -232,7 +311,7 @@ public class ComponentGraph {
     }
 
 
-    public ComponentNode mergeNodes(ComponentNode node1, ComponentNode node2, List<ComponentNode> domainNodes) {
+    public ComponentNode mergeNodes(ComponentNode node1, ComponentNode node2) {
         // 创建一个新的 ComponentNode 对象来表示合并后的节点
         ComponentNode mergedNode = new ComponentNode();
 
@@ -299,15 +378,6 @@ public class ComponentGraph {
         inEdges.removeAll(Collections.singleton(null));
         outEdges.removeAll(Collections.singleton(null));
 
-        if (domainNodes != null) {
-            if (domainNodes.contains(node2)) {
-                domainNodes.remove(node2);
-                domainNodes.add(mergedNode);
-            } else if (domainNodes.contains(node1)) {
-                domainNodes.remove(node1);
-                domainNodes.add(mergedNode);
-            }
-        }
         this.nodes.remove(node1);
         this.nodes.remove(node2);
         this.nodes.add(mergedNode);
@@ -444,7 +514,17 @@ public class ComponentGraph {
                             }
 
                             if (path != null) {
-                                return path;
+                                boolean containDomain = false;
+                                for (ComponentNode pathNode : path) {
+                                    if (domainNodes.contains(pathNode)) {
+                                        containDomain = true;
+                                    }
+                                }
+                                if (containDomain) {
+                                    continue;
+                                } else {
+                                    return path;
+                                }
                             }
 
                         }
@@ -563,7 +643,17 @@ public class ComponentGraph {
                                             }
                                         }
                                     }
-                                    return circle;
+                                    boolean containDomain = false;
+                                    for (ComponentNode pathNode : circle) {
+                                        if (domainNodes.contains(pathNode)) {
+                                            containDomain = true;
+                                        }
+                                    }
+                                    if (containDomain) {
+                                        continue;
+                                    } else {
+                                        return circle;
+                                    }
                                 }
                             }
                         }

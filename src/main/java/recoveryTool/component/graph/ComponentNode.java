@@ -3,7 +3,6 @@ package recoveryTool.component.graph;
 import recoveryTool.extractor.graph.FileNode;
 import recoveryTool.module.graph.ModuleNode;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,12 +15,23 @@ public class ComponentNode {
     private String fullPath;//子图的公共绝对路径
     private int validLine = 0;
     private double weight = -1;
-    private double weightForPreprocess = -1;
+    private double weightForClustering = -1;
 
 
     public ComponentNode() {
         this.inComponentEdges = new ArrayList<ComponentEdge>();
         this.outComponentEdges = new ArrayList<ComponentEdge>();
+    }
+
+    public ComponentNode(ComponentNode componentNode) {
+        this.inComponentEdges = componentNode.inComponentEdges;
+        this.outComponentEdges = componentNode.outComponentEdges;
+        this.includedModules = componentNode.includedModules;
+        this.nodeName = componentNode.nodeName;
+        this.path = componentNode.path;
+        this.validLine = componentNode.validLine;
+        this.weight = componentNode.weight;
+        this.weightForClustering = componentNode.weightForClustering;
     }
 
     public ComponentNode(String name) {
@@ -44,7 +54,7 @@ public class ComponentNode {
         return this.weight;
     }
 
-    public double getInOutWeight() {
+    public double getWeightForPreprocess() {
         if (this.weight != -1) {
             return this.weight;
         }
@@ -121,12 +131,12 @@ public class ComponentNode {
         return fileNodes;
     }
 
-    public double getWeightForPreprocess() {
-        return weightForPreprocess;
+    public double getWeightForClustering() {
+        return weightForClustering;
     }
 
-    public void setWeightForPreprocess(double weightForPreprocess) {
-        this.weightForPreprocess = weightForPreprocess;
+    public void setWeightForClustering(double weightForClustering) {
+        this.weightForClustering = weightForClustering;
     }
 }
 

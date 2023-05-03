@@ -15,7 +15,7 @@ public class Main {
         ComponentGraphGenerator componentGraphGenerator = ComponentGraphGenerator.getInstance();
 
 
-        fileGraphGenerator.generateFileGraph("openssh-portable","D:\\workplace\\ddl\\毕设\\test\\openssh-portable", "D:\\workplace\\ddl\\毕设\\test\\openssh-portable", CPlus, -1);
+        fileGraphGenerator.generateFileGraph("fastJson","D:\\workplace\\ddl\\毕设\\test\\fastjson\\src\\main", "D:\\workplace\\ddl\\毕设\\test\\fastjson\\target", JAVA, -1);
 
         moduleGraphGenerator.generateModuleGraph();
 

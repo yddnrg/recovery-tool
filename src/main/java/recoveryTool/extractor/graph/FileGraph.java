@@ -79,17 +79,19 @@ public class FileGraph {
         // 生成dot语言格式的字符串
         String dotString = "digraph G {\n";
 
-        // 添加节点信息
-        for (FileNode fileNode : this.nodes.values()) {
-            String name = toCamelCase(fileNode.getNodeName());
-            dotString += name + ";\n";
-        }
+//        // 添加节点信息
+//        for (FileNode fileNode : this.nodes.values()) {
+//            String name = toCamelCase(fileNode.getNodeName());
+//            dotString += name + ";\n";
+//        }
 
         // 添加边信息
         for (FileEdge fileEdge : this.edges) {
-            String fromName = toCamelCase(fileEdge.getFromFileNode().getNodeName());
-            String toName = toCamelCase(fileEdge.getToFileNode().getNodeName());
-            dotString += fromName + " -> " + toName + " " + "[" + "label = " + String.format("%.2f", fileEdge.getWeight()) + "]" + ";\n";
+            if (fileEdge.getFromFileNode().getNodeName().equals("ChessAction.java") || fileEdge.getToFileNode().getNodeName().equals("ChessAction.java")) {
+                String fromName = toCamelCase(fileEdge.getFromFileNode().getNodeName());
+                String toName = toCamelCase(fileEdge.getToFileNode().getNodeName());
+                dotString += fromName + " -> " + toName + " " + "[" + "label = " + String.format("%.2f", fileEdge.getWeight()) + "]" + ";\n";
+            }
         }
 
         dotString += "}";

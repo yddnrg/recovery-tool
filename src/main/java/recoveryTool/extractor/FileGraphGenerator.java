@@ -8,7 +8,6 @@ import recoveryTool.extractor.graph.FileGraph;
 import recoveryTool.extractor.graph.FileNode;
 
 import java.io.*;
-import java.nio.file.Path;
 import java.util.*;
 
 import static recoveryTool.extractor.graph.FileGraph.CPlus;
@@ -47,15 +46,15 @@ public class FileGraphGenerator {
         generateFileGraphNode(folderPath, fileType, k);
         generateFileGraphEdge(fileType, folderPath, compilePath);
 
-//        File fileGraphDot = null;
-//        try {
-//            fileGraphDot = fileGraph.generateDot();
-//            MutableGraph fileG = null;
-//            fileG = new Parser().read(fileGraphDot);
-//            Graphviz.fromGraph(fileG).render(Format.PNG).toFile(new File("file.png"));
-//        } catch (IOException e) {
-//            e.printStackTrace();
-//        }
+        File fileGraphDot = null;
+        try {
+            fileGraphDot = fileGraph.generateDot();
+            MutableGraph fileG = null;
+            fileG = new Parser().read(fileGraphDot);
+            Graphviz.fromGraph(fileG).render(Format.SVG).toFile(new File("file.svg"));
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     public void generateFileGraphNode(String folderPath, int fileType, int k) {
@@ -78,12 +77,58 @@ public class FileGraphGenerator {
             }
         }
         firstNameSet.remove("main");
+        simplifyPathSet(pathSet);
         if (k <= 0) {
-            fileGraph.setKForClustering(pathSet.size());
+            fileGraph.setKForClustering((int) (0.8 * pathSet.size()));
         } else {
             fileGraph.setKForClustering(k);
         }
         fileGraph.setNodes(nodeMap);
+    }
+
+    private void simplifyPathSet(Set<String> pathSet) {
+        Set<String> canBeDivide = new HashSet<String>();
+        Set<String> parentPaths = new HashSet<String>();
+        Set<String> removePaths = new HashSet<String>();
+        for (String path : pathSet) {
+            parentPaths.add(new File(path).getParent());
+        }
+        pathSet.addAll(parentPaths);
+
+        for (String path : pathSet) {
+            File folder = new File(path);
+            File[] subFolders = folder.listFiles();
+            int subFolderNum = 0, subFileNum = 0;
+            for (File subFile : subFolders) {
+                if (subFile.isDirectory()) {
+                    subFolderNum++;
+                } else if (subFile.getName().endsWith(".java") || subFile.getName().endsWith(".c") || subFile.getName().endsWith(".h") || subFile.getName().endsWith(".cpp") || subFile.getName().endsWith(".cc") || subFile.getName().endsWith(".cxx") || subFile.getName().endsWith(".hpp") || subFile.getName().endsWith(".hh") || subFile.getName().endsWith(".hxx")) {
+                    subFileNum++;
+                }
+            }
+            if (subFolderNum >= 7 || subFileNum == 0) {
+                canBeDivide.add(path);
+            }
+        }
+        removePaths.addAll(canBeDivide);
+        for (String path : pathSet) {
+            File folder = new File(path);
+            File[] subFolders = folder.listFiles();
+            boolean isLeaf = true;
+            for (File subFile : subFolders) {
+                if (subFile.isDirectory() || pathSet.contains(subFile)) {
+                    isLeaf = false;
+                    break;
+                }
+            }
+            if (!isLeaf) {
+                continue;
+            }
+            if (!canBeDivide.contains(folder.getParent())) {
+                removePaths.add(path);
+            }
+        }
+        pathSet.removeAll(removePaths);
     }
 
     private String getFirstNameSet(String fileName) {
@@ -121,7 +166,7 @@ public class FileGraphGenerator {
                         pathSet.add(subFile.getParent());
                     }
                 } else if (fileType == CPlus) {
-                    if (!subFile.isDirectory() && (subFile.getName().endsWith(".c") || subFile.getName().endsWith(".h") || subFile.getName().endsWith(".cpp"))) {
+                    if (!subFile.isDirectory() && (subFile.getName().endsWith(".c") || subFile.getName().endsWith(".h") || subFile.getName().endsWith(".cpp") || subFile.getName().endsWith(".cc") || subFile.getName().endsWith(".cxx") || subFile.getName().endsWith(".hpp") || subFile.getName().endsWith(".hh") || subFile.getName().endsWith(".hxx"))) {
                         fileList.add(subFile);
                         pathSet.add(subFile.getParent());
                     }
