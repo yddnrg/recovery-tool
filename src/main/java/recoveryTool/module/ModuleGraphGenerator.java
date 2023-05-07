@@ -33,10 +33,12 @@ public class ModuleGraphGenerator {
         return moduleGraphGenerator;
     }
 
-    private FileGraph fileGraph = FileGraph.getInstance();
-    private ModuleGraph moduleGraph = ModuleGraph.getInstance();
+    private FileGraph fileGraph;
+    private ModuleGraph moduleGraph;
 
-    public void generateModuleGraph() {
+    public ModuleGraph generateModuleGraph(FileGraph fileGraph) {
+        moduleGraph = new ModuleGraph();
+        this.fileGraph = fileGraph;
         moduleGraph.setSystemName(fileGraph.getSystemName());
         moduleGraph.setFileType(fileGraph.getFileType());
         moduleGraph.setKForClustering(fileGraph.getKForClustering());
@@ -63,12 +65,14 @@ public class ModuleGraphGenerator {
         try {
             moduleGraphDot = moduleGraph.generateDot();
             MutableGraph moduleG = new Parser().read(moduleGraphDot);
-            Graphviz.fromGraph(moduleG).render(Format.SVG).toFile(new File("module.svg"));
+            Graphviz.fromGraph(moduleG).render(Format.SVG).toFile(new File(moduleGraph.getResultFolder() + "\\module.svg"));
         } catch (IOException e) {
             e.printStackTrace();
         }
 
         justTest();
+
+        return moduleGraph;
     }
 
     private void justTest() {

@@ -10,6 +10,7 @@ import org.apache.commons.math3.linear.RealMatrix;
 import org.apache.commons.math3.linear.RealVector;
 import org.apache.commons.math3.ml.clustering.*;
 import org.apache.commons.math3.ml.distance.EuclideanDistance;
+import org.apache.commons.math3.util.Pair;
 import recoveryTool.component.graph.ComponentEdge;
 import recoveryTool.component.graph.ComponentGraph;
 import recoveryTool.component.graph.ComponentNode;
@@ -42,13 +43,16 @@ public class ComponentGraphGenerator {
     }
 
 
-    private ModuleGraph moduleGraph = ModuleGraph.getInstance();
-    private ComponentGraph componentGraph = ComponentGraph.getInstance();
+    private ModuleGraph moduleGraph;
+    private ComponentGraph componentGraph;
 
-    public void generateComponentGraph() {
+    public List<ComponentGraph> generateComponentGraph(ModuleGraph moduleGraph) {
+        componentGraph = new ComponentGraph();
+        this.moduleGraph = moduleGraph;
         componentGraph.setSystemName(moduleGraph.getSystemName());
         componentGraph.setFileType(moduleGraph.getFileType());
         componentGraph.setKForClustering(moduleGraph.getKForClustering());
+        componentGraph.setResultFolder(moduleGraph.getResultFolder());
         moduleGraph.sortNode();
         for (ModuleNode moduleNode : moduleGraph.getNodes()) {
             List<ModuleNode> list = new ArrayList<ModuleNode>();
@@ -66,13 +70,13 @@ public class ComponentGraphGenerator {
         try {
             componentGraphDot = componentGraph.generateDot("moduleAfterPreprocess.dot");
             MutableGraph componentG = new Parser().read(componentGraphDot);
-            Graphviz.fromGraph(componentG).render(Format.SVG).toFile(new File("moduleAfterPreprocess.svg"));
+            Graphviz.fromGraph(componentG).render(Format.SVG).toFile(new File(componentGraph.getResultFolder() + "\\moduleAfterPreprocess.svg"));
         } catch (IOException e) {
             e.printStackTrace();
         }
 
         Map<Integer, List<ComponentNode>> clusters = new HashMap<>();
-        ComponentGraph componentGraphForHierarchicalCluster = ComponentGraph.copy();
+        ComponentGraph componentGraphForHierarchicalCluster = new ComponentGraph(this.componentGraph);
         int[] labels = spectralCluster();
 
         for (int i = 0; labels != null && i < labels.length; i++) {
@@ -103,7 +107,7 @@ public class ComponentGraphGenerator {
         try {
             componentGraphDot = componentGraph.generateDot("componentBySpectralCluster.dot");
             MutableGraph componentG = new Parser().read(componentGraphDot);
-            Graphviz.fromGraph(componentG).render(Format.SVG).toFile(new File("componentBySpectralCluster.svg"));
+            Graphviz.fromGraph(componentG).render(Format.SVG).toFile(new File(componentGraph.getResultFolder() +"\\componentBySpectralCluster.svg"));
 
             componentGraph.generateXML(componentGraph.getSystemName(), componentGraph.getSystemName() + "BySpectralCluster.xml");
             componentGraph.generateRSF("componentBySpectralCluster.rsf");
@@ -118,13 +122,17 @@ public class ComponentGraphGenerator {
         try {
             componentGraphDot = componentGraphForHierarchicalCluster.generateDot("componentByHierarchicalCluster.dot");
             MutableGraph componentG = new Parser().read(componentGraphDot);
-            Graphviz.fromGraph(componentG).render(Format.SVG).toFile(new File("componentByHierarchicalCluster.svg"));
+            Graphviz.fromGraph(componentG).render(Format.SVG).toFile(new File(componentGraph.getResultFolder() +"\\componentByHierarchicalCluster.svg"));
 
-            componentGraph.generateXML(componentGraph.getSystemName(), componentGraph.getSystemName() + "ByHierarchicalCluster.xml");
-            componentGraph.generateRSF("componentByHierarchicalCluster.rsf");
+            componentGraphForHierarchicalCluster.generateXML(componentGraphForHierarchicalCluster.getSystemName(), componentGraphForHierarchicalCluster.getSystemName() + "ByHierarchicalCluster.xml");
+            componentGraphForHierarchicalCluster.generateRSF("componentByHierarchicalCluster.rsf");
         } catch (IOException e) {
             e.printStackTrace();
         }
+        List<ComponentGraph> returnList = new ArrayList<>();
+        returnList.add(this.componentGraph);
+        returnList.add(componentGraphForHierarchicalCluster);
+        return returnList;
     }
 
     private void justTestFile() {

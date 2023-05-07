@@ -14,19 +14,9 @@ import static recoveryTool.extractor.graph.FileGraph.JAVA;
 
 
 public class ModuleGraph {
-    private ModuleGraph() {
+    public ModuleGraph() {
         this.nodes = new LinkedList<ModuleNode>();
         this.edges = new LinkedList<ModuleEdge>();
-    }
-
-    private static ModuleGraph moduleGraph = null;
-
-    //静态工厂方法
-    public static ModuleGraph getInstance() {
-        if (moduleGraph == null) {
-            moduleGraph = new ModuleGraph();
-        }
-        return moduleGraph;
     }
 
     private List<ModuleNode> nodes;
@@ -34,6 +24,11 @@ public class ModuleGraph {
     private int fileType;
     private int KForClustering = -1;
     private String systemName;
+    private String resultFolder = null;
+
+    public String getResultFolder() {
+        return resultFolder;
+    }
 
     public String getSystemName() {
         return systemName;
@@ -81,6 +76,11 @@ public class ModuleGraph {
 
 
     public File generateDot() {
+        if (resultFolder == null) {
+            File folder = new File("result");
+            folder.mkdir();
+            resultFolder = folder.getAbsolutePath();
+        }
         // 生成dot语言格式的字符串
         String dotString = "digraph G {\n";
 
@@ -101,7 +101,7 @@ public class ModuleGraph {
 
         // 写入.dot文件
         try {
-            File file = new File("moduleGraph.dot");
+            File file = new File(resultFolder + "\\moduleGraph.dot");
             FileWriter fileWriter = new FileWriter(file);
             fileWriter.write(dotString);
             fileWriter.close();

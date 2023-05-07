@@ -7,18 +7,6 @@ import java.util.List;
 import java.util.Map;
 
 public class FileGraph {
-    private FileGraph() {
-    }
-
-    private static FileGraph fileGraph = null;
-
-    //静态工厂方法
-    public static FileGraph getInstance() {
-        if (fileGraph == null) {
-            fileGraph = new FileGraph();
-        }
-        return fileGraph;
-    }
 
     public static final int JAVA = 1;
     public static final int CPlus = 2;

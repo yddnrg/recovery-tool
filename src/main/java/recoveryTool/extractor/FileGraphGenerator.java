@@ -29,7 +29,7 @@ public class FileGraphGenerator {
     }
 
     private String projectPath;
-    private FileGraph fileGraph = FileGraph.getInstance();
+    private FileGraph fileGraph;
 
     public FileGraph getFileGraph() {
         return fileGraph;
@@ -41,7 +41,8 @@ public class FileGraphGenerator {
 
     private List<File> fileList;
 
-    public void generateFileGraph(String systemName, String folderPath, String compilePath, int fileType, int k) {
+    public FileGraph generateFileGraph(String systemName, String folderPath, String compilePath, int fileType, int k) {
+        fileGraph = new FileGraph();
         fileGraph.setSystemName(systemName);
         generateFileGraphNode(folderPath, fileType, k);
         generateFileGraphEdge(fileType, folderPath, compilePath);
@@ -55,6 +56,7 @@ public class FileGraphGenerator {
         } catch (IOException e) {
             e.printStackTrace();
         }
+        return fileGraph;
     }
 
     public void generateFileGraphNode(String folderPath, int fileType, int k) {

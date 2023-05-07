@@ -22,30 +22,30 @@ import static recoveryTool.extractor.graph.FileGraph.CPlus;
 import static recoveryTool.extractor.graph.FileGraph.JAVA;
 
 public class ComponentGraph {
-    private ComponentGraph() {
+    public ComponentGraph() {
         this.nodes = new LinkedList<ComponentNode>();
         this.edges = new LinkedList<ComponentEdge>();
     }
 
-    private ComponentGraph(ComponentGraph componentGraph) {
+    public ComponentGraph(ComponentGraph componentGraphForSpectralCluster) {
         List<ComponentNode> newNodes = new LinkedList<ComponentNode>();
         List<ComponentEdge> newEdges = new LinkedList<ComponentEdge>();
-        for (ComponentNode node : componentGraph.getNodes()) {
+        for (ComponentNode node : componentGraphForSpectralCluster.getNodes()) {
             newNodes.add(new ComponentNode(node));
         }
-        for (ComponentEdge edge : componentGraph.getEdges()) {
+        for (ComponentEdge edge : componentGraphForSpectralCluster.getEdges()) {
             newEdges.add(new ComponentEdge(edge));
         }
         for (ComponentNode newNode : newNodes) {
             List<ComponentEdge> newInEdges = new ArrayList<ComponentEdge>();
             List<ComponentEdge> newOutEdges = new ArrayList<ComponentEdge>();
             for (ComponentEdge oldInEdge : newNode.getInComponentEdges()) {
-                int id = componentGraph.getEdges().indexOf(oldInEdge);
+                int id = componentGraphForSpectralCluster.getEdges().indexOf(oldInEdge);
                 ComponentEdge newEdge = newEdges.get(id);
                 newInEdges.add(newEdge);
             }
             for (ComponentEdge oldOutEdge : newNode.getOutComponentEdges()) {
-                int id = componentGraph.getEdges().indexOf(oldOutEdge);
+                int id = componentGraphForSpectralCluster.getEdges().indexOf(oldOutEdge);
                 ComponentEdge newEdge = newEdges.get(id);
                 newOutEdges.add(newEdge);
             }
@@ -53,35 +53,18 @@ public class ComponentGraph {
             newNode.setOutComponentEdges(newOutEdges);
         }
         for (ComponentEdge newEdge : newEdges) {
-            int inId = componentGraph.getNodes().indexOf(newEdge.getFromComponentNode());
-            int outId = componentGraph.getNodes().indexOf(newEdge.getToComponentNode());
+            int inId = componentGraphForSpectralCluster.getNodes().indexOf(newEdge.getFromComponentNode());
+            int outId = componentGraphForSpectralCluster.getNodes().indexOf(newEdge.getToComponentNode());
             newEdge.setFromComponentNode(newNodes.get(inId));
             newEdge.setToComponentNode(newNodes.get(outId));
         }
         this.nodes = newNodes;
         this.edges = newEdges;
-        this.hasGetWeightForPreprocess = componentGraph.hasGetWeightForPreprocess;
-        this.fileType = componentGraph.fileType;
-        this.KForClustering = componentGraph.getKForClustering();
-        this.systemName = componentGraph.getSystemName();
-    }
-
-    private static ComponentGraph componentGraph = null;
-
-    //静态工厂方法
-    public static ComponentGraph getInstance() {
-        if (componentGraph == null) {
-            componentGraph = new ComponentGraph();
-        }
-        return componentGraph;
-    }
-
-    //静态工厂方法
-    public static ComponentGraph copy() {
-        if (componentGraph != null) {
-            return new ComponentGraph(componentGraph);
-        }
-        return null;
+        this.hasGetWeightForPreprocess = componentGraphForSpectralCluster.hasGetWeightForPreprocess;
+        this.fileType = componentGraphForSpectralCluster.fileType;
+        this.KForClustering = componentGraphForSpectralCluster.getKForClustering();
+        this.systemName = componentGraphForSpectralCluster.getSystemName();
+        this.resultFolder = componentGraphForSpectralCluster.getResultFolder();
     }
 
     private List<ComponentNode> nodes;
@@ -91,6 +74,15 @@ public class ComponentGraph {
     private String systemName;
     private boolean hasGetWeightForPreprocess = false;
     private int totalLines = -1;
+    private String resultFolder = null;
+
+    public String getResultFolder() {
+        return resultFolder;
+    }
+
+    public void setResultFolder(String resultFolder) {
+        this.resultFolder = resultFolder;
+    }
 
     public int getTotalLines() {
         if (totalLines < 0) {
@@ -162,7 +154,7 @@ public class ComponentGraph {
         }
 
         try {
-            File file = new File(fileName);
+            File file = new File(resultFolder + "\\" + fileName);
             FileWriter fileWriter = new FileWriter(file);
             fileWriter.write(rsfString);
             fileWriter.close();
@@ -194,7 +186,7 @@ public class ComponentGraph {
 
         // 写入.dot文件
         try {
-            File file = new File(fileName);
+            File file = new File(resultFolder + "\\" + fileName);
             FileWriter fileWriter = new FileWriter(file);
             fileWriter.write(dotString);
             fileWriter.close();
@@ -710,7 +702,7 @@ public class ComponentGraph {
         XMLOutputter xmlOutputter = new XMLOutputter();
         xmlOutputter.setFormat(Format.getPrettyFormat());
         try {
-            xmlOutputter.output(doc, new FileOutputStream(fileName));
+            xmlOutputter.output(doc, new FileOutputStream(resultFolder + "\\" + fileName));
         } catch (IOException e) {
             e.printStackTrace();
         }
